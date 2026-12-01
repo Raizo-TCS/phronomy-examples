@@ -8,6 +8,20 @@ module PhronomyActiveRecord
 
       def resources = Phronomy::PersistenceComposition.resources
 
+      def options(connection_pool)
+        resources = Phronomy::PersistenceComposition.resources
+        table = "phronomy_agent_identity_receipts"
+        physical = mappings
+        composition = Phronomy::PersistenceComposition
+        if composition.respond_to?(:identity_receipt_resource) &&
+            connection_pool.with_connection { |connection| connection.table_exists?(table) }
+          receipt = composition.identity_receipt_resource
+          resources = resources + [receipt]
+          physical = physical.merge(receipt.id => records(table, "agent_id", "receipt_json"))
+        end
+        {resources: resources, mappings: physical}
+      end
+
       def mappings
         {
           "agent.retentions" => records("phronomy_agent_retentions", "retention_id", "retention_json",

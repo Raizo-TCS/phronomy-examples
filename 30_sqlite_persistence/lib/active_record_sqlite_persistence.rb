@@ -7,8 +7,7 @@ module PhronomyExamples
   module Persistence
     class ActiveRecordSQLite < PhronomyActiveRecord::Storage::Backend
       def initialize(connection_pool:)
-        super(connection_pool: connection_pool, resources: StorageMapping.resources,
-          mappings: StorageMapping.mappings, dialect: :sqlite)
+        super(connection_pool: connection_pool, dialect: :sqlite, **StorageMapping.options(connection_pool))
       end
     end
   end

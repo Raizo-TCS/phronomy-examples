@@ -10,8 +10,7 @@ module PhronomyActiveRecord
   def self.build(connection_pool:, dialect:)
     backend = Storage::Backend.new(
       connection_pool: connection_pool, dialect: dialect,
-      resources: Persistence::StorageMapping.resources,
-      mappings: Persistence::StorageMapping.mappings
+      **Persistence::StorageMapping.options(connection_pool)
     )
     Phronomy::PersistenceComposition.build(backend: backend)
   end

@@ -7,8 +7,7 @@ module PhronomyExamples
   module Persistence
     class ActiveRecordPostgreSQL < PhronomyActiveRecord::Storage::Backend
       def initialize(connection_pool:)
-        super(connection_pool: connection_pool, resources: StorageMapping.resources,
-          mappings: StorageMapping.mappings, dialect: :postgresql)
+        super(connection_pool: connection_pool, dialect: :postgresql, **StorageMapping.options(connection_pool))
       end
     end
   end

@@ -2,6 +2,7 @@
 
 require "active_record"
 require_relative "../../active_record"
+require_relative "identity_receipts"
 
 module PhronomyActiveRecord
   module Persistence
@@ -13,6 +14,7 @@ module PhronomyActiveRecord
           assert_sqlite!(connection)
           create_contents(connection)
           create_agents(connection)
+          IdentityReceiptSchema.apply!(connection)
           create_journals(connection)
           create_executions(connection)
           create_workflow_states(connection)

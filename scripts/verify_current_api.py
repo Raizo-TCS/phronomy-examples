@@ -94,7 +94,9 @@ for path in (ROOT / "packages/phronomy-active_record/lib/phronomy/active_record/
 for root_name, dialect in [("30_sqlite_persistence", "sqlite"), ("31_postgresql_persistence", "postgresql")]:
     path = ROOT / root_name / "lib" / f"active_record_{dialect}_persistence.rb"
     text = path.read_text(encoding="utf-8")
-    if "< PhronomyActiveRecord::Storage::Backend" not in text or "StorageMapping.resources" not in text:
+    if "< PhronomyActiveRecord::Storage::Backend" not in text or not any(
+        marker in text for marker in ("StorageMapping.resources", "StorageMapping.options(")
+    ):
         fail(path, "SPI 2 resource composition missing")
 
 if failures:

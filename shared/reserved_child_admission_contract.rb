@@ -36,8 +36,12 @@ RSpec.shared_context "reserved child stores" do
   end
 
   def prepare_handoff_target
-    source_root = build_agent_root(prefix: "handoff-source")
-    stores.agent.agents.create(source_root)
+    source_class = Class.new(Phronomy::Agent::Base) do
+      agent_definition id: "sql-handoff-source", version: 1
+      model "local-model"
+    end
+    @handoff_source = source_class.create(agent_id: "handoff-source-#{SecureRandom.uuid}", persistence: stores.agent)
+    source_root = @handoff_source.agent_root
     source = build_execution(source_root).with(execution_revision: 0, status: :active, phase: :calling_llm,
       metadata: {"reservation" => {"kind" => "handoff", "main_agent_id" => source_root.agent_id}})
     stores.agent.executions.create_active(source)
@@ -51,12 +55,11 @@ RSpec.shared_context "reserved child stores" do
       pending_target_execution_id: child_execution_id, created_at: now, updated_at: now, metadata: {})
     stores.multi_agent.handoff_states.save(source_root.agent_id, expected_revision: nil, state: routing)
     owner = {"kind" => "handoff", "main_agent_id" => source_root.agent_id}
-    runner = Phronomy::MultiAgent::HandoffRunner.allocate
-    runner.instance_variable_set(:@main_agent, Struct.new(:agent_id).new(source_root.agent_id))
-    runner.instance_variable_set(:@persistence, stores.multi_agent)
-    runner.instance_variable_set(:@agents, {})
+    runner = Phronomy::MultiAgent::HandoffRunner.new(main_agent: @handoff_source, persistence: stores.multi_agent)
     [runner, source, owner]
   end
+
+  after { Phronomy.reset_runtime! if @handoff_source }
 
   before do
     stores.agent.agents.create(child_root)

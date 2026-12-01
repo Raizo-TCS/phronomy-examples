@@ -2,11 +2,13 @@
 
 require "active_record"
 require_relative "../../active_record"
+require_relative "identity_receipts"
 
 module PhronomyActiveRecord
   module Persistence
     module PostgreSQLSchema
       TABLES = %i[
+        phronomy_agent_identity_receipts
         phronomy_agent_retentions
         phronomy_agent_cancellations
         phronomy_handoff_states
@@ -27,6 +29,7 @@ module PhronomyActiveRecord
           assert_postgresql!(connection)
           create_contents(connection)
           create_agents(connection)
+          IdentityReceiptSchema.apply!(connection)
           create_journals(connection)
           create_executions(connection)
           create_workflow_states(connection)

@@ -70,11 +70,28 @@ module PhronomyActiveRecord
       end
 
       def lock_guard(connection, resource, key:)
+        if resource.respond_to?(:guard_missing?) && resource.guard_missing?
+          lock_key(connection, resource, key)
+          return true
+        end
+
         map = mapping(resource)
         row = connection.select_one("SELECT #{column(connection, map[:key])} FROM #{table(connection, map[:table])} " \
           "WHERE #{column(connection, map[:key])} = #{connection.quote(key)}#{lock_suffix}")
         raise Phronomy::Storage::NotFoundError, "guard record not found: #{resource.id}/#{key}" unless row
         true
+      end
+
+      def lock_key(connection, resource, key)
+        if connection.open_transactions > stack.length
+          raise Phronomy::Storage::TransactionError, "key guards require an owned database transaction"
+        end
+        if @dialect == :postgresql
+          connection.select_value("SELECT 1 FROM pg_advisory_xact_lock(hashtext(#{connection.quote(resource.id)}), " +            "hashtext(#{connection.quote(key)}))")
+        else
+          # Materialize ActiveRecord's immediate SQLite transaction without writing a row.
+          connection.select_value("SELECT 1 FROM #{table(connection, mapping(resource)[:table])} LIMIT 1")
+        end
       end
 
       def guard_record(connection, resource, key:, attributes: {}, creating: false)

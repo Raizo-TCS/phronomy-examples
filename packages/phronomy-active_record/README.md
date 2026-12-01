@@ -1,7 +1,7 @@
 # phronomy-active_record (unpublished 0.1.0)
 
 <!-- PHRONOMY_RELEASE_OVERVIEW_BEGIN -->
-Optional SQL persistence for published Phronomy `~> 0.37.0`. The existing
+Optional SQL persistence for published Phronomy `~> 0.38.0`. The existing
 examples' neutral ActiveRecord driver and resource mappings are maintained
 here. Core does not require this package, ActiveRecord, SQLite or PostgreSQL.
 The package uses the public `PersistenceComposition.resources` catalog.
@@ -17,7 +17,7 @@ For example, a local SQLite application declares the published core, the
 package checkout and its database driver:
 
 ```ruby
-gem "phronomy", "~> 0.37.0"
+gem "phronomy", "~> 0.38.0"
 gem "phronomy-active_record", path: "/path/to/phronomy-active_record",
   require: "phronomy/active_record"
 gem "sqlite3", ">= 2.10.2"
@@ -75,8 +75,16 @@ runner. Do not call schema installation from request handlers or `build`.
 Rollback is deliberately irreversible: archive domain data and review removal
 separately. Schema provisioning does not migrate old domain record formats.
 
+The new-database schema includes an optional `phronomy_agent_identity_receipts`
+table. With Phronomy 0.38.0, this package registers the identity receipt resource
+when that table exists. For an existing Store, create the optional table only
+after every writer can update the receipt in the same transaction as the Agent
+root. Coordinate any schema change through the application's deployment
+migration; the backend never creates tables at runtime. Stores without the
+table retain the narrower identity-recovery behavior.
+
 Existing v0.28 reference databases need no table, column, index, identifier or
-codec conversion. Existing Rails migration history remains unchanged; do not
+codec conversion when the optional receipt resource is not enabled. Existing Rails migration history remains unchanged; do not
 rerun a new-database migration as an old-data conversion. Pre-unit4 data still
 requires the examples' explicit offline exporter/converter/importer. SQLite
 migration tests remain separate from normal PostgreSQL contract tests.
@@ -99,9 +107,9 @@ codec = PhronomyActiveRecord::Storage::Codec
 ```
 
 The same namespace provides `Backend`, `Records`, `Streams`, `Blobs` and
-`Mapping`. These are the existing implementations; no SQL behavior or stored
-format changes. Keep the local `path:` dependency shown above until the package
-is published. The resource-mapping and schema aliases listed in the table remain
+`Mapping`. The optional identity receipt mapping is enabled only when its table
+exists; the existing domain record formats remain unchanged. Keep the local
+`path:` dependency shown above until the package is published. The resource-mapping and schema aliases listed in the table remain
 in use by examples 30/31 and the offline migration CLI.
 
 The examples' historical Rails migrations and offline snapshot tooling remain

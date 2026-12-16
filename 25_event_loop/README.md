@@ -12,20 +12,20 @@ Runtime
   │    └─ synchronous work that must stay off EventLoop
   └─ EventLoop-driven timers
 
-TaskResult / PendingOperation = completion handles
+AsyncResult / PendingOperation = completion handles
 ```
 
 ## Correct async Workflow pattern
 
 Declare `task_state(name, start:, apply:)` for a state-owned asynchronous wait.
-`start` returns an Agent/Workflow TaskResult, or submits actual blocking I/O to
-`Phronomy::Blocking.call_async`. It receives an isolated context snapshot.
+`start` returns an Agent/Workflow AsyncResult, or submits actual blocking I/O to
+`Phronomy::Invocation.run_async`. It receives an isolated context snapshot.
 `apply` performs the short state update on EventLoop; ordinary guards then route
 the updated context. Waiting for the Task consumes no worker.
 
 In this example, expected operation errors are converted into data inside the
 blocking operation, preserving the application's failure state. Submission and
-cancellation failures propagate through the Workflow TaskResult. No implicit
+cancellation failures propagate through the Workflow AsyncResult. No implicit
 retry is added. External callers may wait on `Workflow#invoke_async` results.
 
 The example also prints `Diagnostics.snapshot`. External business events can

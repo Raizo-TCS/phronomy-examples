@@ -174,7 +174,7 @@ model refusal and an incomplete answer. Its `failure` diagnostic and
 conditions. The example does not automatically replay Agent/Tool work after an
 output failure. `citation_schema:` can declare a different citation object shape.
 
-`GeneratorVerifier.open` waits for a directly returned TaskResult, then attempts
+`GeneratorVerifier.open` waits for a directly returned AsyncResult, then attempts
 to release both owned Agents. A CleanupError retains `pipeline`, `failures`,
 `result` and `primary_error`; the caller can retry `pipeline.release!` once the
 cause is resolved. `Agent.open_scope` uses the same rules, with `error.scope`.

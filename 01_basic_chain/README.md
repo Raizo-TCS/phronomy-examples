@@ -8,7 +8,7 @@ Build a stateless, reusable code-generation pipeline with one node backed by
 an `Agent::Base` subclass. The same workflow instance is invoked multiple times
 with different inputs to show it has no side-effects between calls.
 
-Each `task_state` starts an Agent TaskResult and applies its successful output
+Each `task_state` starts an Agent AsyncResult and applies its successful output
 before normal transitions run. Phronomy owns completion correlation, stale-result
 rejection and failure propagation; the Agent owns its model/tool execution.
 

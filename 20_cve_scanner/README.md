@@ -5,8 +5,8 @@ Rails-based CVE analysis example using Phronomy Workflow and Agents.
 ## Current execution model
 
 Workflow nodes coordinate the scan on Phronomy's EventLoop. Agent `stream_async`
-returns a TaskResult; `task_state` applies its result before normal transitions. Shell commands and the synchronous Ubuntu scraper use
-`Phronomy::Blocking.call_async` and the bounded OffloadPool. Logical waits for
+returns an AsyncResult; `task_state` applies its result before normal transitions. Shell commands and the synchronous Ubuntu scraper use
+`Phronomy::Invocation.run_async` and the bounded OffloadPool. Logical waits for
 Agents do not occupy that pool. The application creates no raw Threads for
 Workflow orchestration.
 
@@ -40,8 +40,8 @@ follow producer completion and notification drain.
 ## Main Phronomy features
 
 - `Phronomy::Workflow.define`, `task_state` and business approval events
-- Agent `stream_async` and `Phronomy::TaskResult` completion handles
-- `Phronomy::Blocking.call_async` for synchronous work
+- Agent `stream_async` and `Phronomy::AsyncResult` completion handles
+- `Phronomy::Invocation.run_async` for synchronous work
 - `Phronomy::Integrations::OrderedEventDelivery` for ordered notifications
 - Tool approval and operator wait states
 - Follow-up and remediation loops represented as FSM state

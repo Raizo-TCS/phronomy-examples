@@ -1,7 +1,7 @@
 # Error API migration (DX05-A)
 
 Phronomy 0.29.0 includes these DX05-A error APIs. The current bundles and CI
-use the published dependency selected by `Gemfile.phronomy` (`~> 0.33.0`).
+use the published dependency selected by `Gemfile.phronomy`.
 For local framework development, select an explicit checkout
 with `PHRONOMY_PATH` as described in the root README.
 

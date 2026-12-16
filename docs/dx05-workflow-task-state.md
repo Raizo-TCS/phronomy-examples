@@ -7,7 +7,7 @@ identity or delivery failure handling for every Agent call. Phronomy's new
 
 Phronomy 0.29.0 includes this DX05-D API; Phronomy 0.28.0 does not contain it.
 The current bundles and CI use the published dependency selected by
-`Gemfile.phronomy` (`~> 0.33.0`). The migration originally
+`Gemfile.phronomy`. The migration originally
 built on examples `751d143`. Use `PHRONOMY_PATH` only for an explicit local
 framework checkout, following the root README.
 
@@ -30,7 +30,7 @@ transition from: :generate, to: :done
 
 Phronomy creates the reception before calling `start`, associates it with the
 live execution and state entry, and applies success before normal guards. Start,
-source and apply errors propagate through the Workflow TaskResult. Cancellation
+source and apply errors propagate through the Workflow AsyncResult. Cancellation
 uses source status; stale/duplicate completion is ignored. Queued automatic
 progression is entry-scoped too. Delivery failure is observable instead of
 leaving the caller waiting indefinitely. These failure guarantees are stronger
@@ -52,17 +52,17 @@ every old failure path.
 
 Example 20 removes `start_task_node`, `start_blocking_node`,
 `signal_node_result` and `async_event_state`. Only real blocking work stays inside
-`Blocking.call_async`. Its business `approve_checks`, `approve_remediation` and
+`Invocation.run_async`. Its business `approve_checks`, `approve_remediation` and
 `submit_followup` events remain. Notification scopes from DX05-B are unchanged.
 
 ## Responsibility boundaries
 
 C02 Workflow owns state-entry matching, once-only consumption, failure and
-restart rules. C13 supplies TaskResult notification. I07 binds C02 to the concrete
+restart rules. C13 supplies AsyncResult notification. I07 binds C02 to the concrete
 FSM and its owner Runtime. Engine receives no task-state policy. C04 keeps Agent
 execution and recovery; Rails and CVE policy remain in the application.
 
-`start` receives a snapshot and returns a TaskResult promptly. `apply` is short,
+`start` receives a snapshot and returns an AsyncResult promptly. `apply` is short,
 synchronous EventLoop work returning the context type or nil. Ordinary actions
 still cannot return Tasks. No worker is occupied just to wait for a source.
 

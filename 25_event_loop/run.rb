@@ -59,7 +59,7 @@ fetch_workflow = Phronomy::Workflow.define(FetchState) do
     start: ->(snapshot) {
       # Only actual blocking I/O occupies a bounded worker. Expected operation
       # errors become application data; admission/cancellation failures propagate.
-      Phronomy::Blocking.call_async do
+      Phronomy::Invocation.run_async do
         sleep 0.05
         {response: "Content for #{snapshot.url}: blocking I/O completed outside FSM dispatch."}
       rescue => error

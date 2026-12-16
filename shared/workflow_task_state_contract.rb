@@ -8,7 +8,7 @@ RSpec.shared_examples "persisted Workflow task states" do
     end
   end
 
-  def build_task_workflow(store, start: ->(_) { Phronomy::TaskResult.completed(42) })
+  def build_task_workflow(store, start: ->(_) { Phronomy::AsyncResult.completed(42) })
     Phronomy::Workflow.define(state_class, persistence: store) do
       initial :approval
       wait_state :approval
@@ -42,7 +42,7 @@ RSpec.shared_examples "persisted Workflow task states" do
     reopened, = reopened_storage
     starts = []
     workflow = build_task_workflow(reopened.workflow,
-      start: ->(_) { starts << true; Phronomy::TaskResult.completed(99) })
+      start: ->(_) { starts << true; Phronomy::AsyncResult.completed(99) })
     expect { workflow.invoke({}, config: {workflow_instance_id: "task-state-pending"}) }
       .to raise_error(Phronomy::WorkflowTaskResumeError) { |error| expect(error.code).to eq("workflow.task_resume_unsupported") }
     expect(starts).to be_empty

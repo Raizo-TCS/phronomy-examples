@@ -40,7 +40,7 @@ GEM
       uri (>= 0.11.1)
     net-protocol (0.4.0)
       timeout
-    phronomy (0.39.0)
+    phronomy (0.40.0)
       faraday (~> 2.14, >= 2.14.4)
       faraday-net_http (~> 3.4, >= 3.4.4)
       json (>= 2.21.2, < 3)
@@ -103,7 +103,7 @@ PLATFORMS
 
 DEPENDENCIES
   csv (~> 3.3)
-  phronomy (~> 0.39.0)
+  phronomy (~> 0.40.0)
   rspec (~> 3.13)
   simplecov
   simplecov-lcov
@@ -134,7 +134,7 @@ CHECKSUMS
   multipart-post (2.4.1) sha256=9872d03a8e552020ca096adadbf5e3cb1cd1cdd6acd3c161136b8a5737cdb4a8
   net-http (0.11.0) sha256=852c8f8f52c1d97923d49b773355d84fb2b8fb5122f0598181c1e5efec00ccbf
   net-protocol (0.4.0) sha256=f9f90c8c6f64794a45160bf422177a336db12809de3beeeaa26b88fcd2e8c853
-  phronomy (0.39.0) sha256=fd8cdade2e34b16dbab1d916dce4808653cfd96d721419b56f2498c996bc3e5a
+  phronomy (0.40.0) sha256=e0b3ee0123ad48a3e1a6d7fa757cffa281962fabb2511a64dcb4780665a2ef90
   public_suffix (7.0.5) sha256=1a8bb08f1bbea19228d3bed6e5ed908d1cb4f7c2726d18bd9cadf60bc676f623
   regexp_parser (2.13.4) sha256=1d0547814f57e6f00946957bd0ca201bc42f42cfb08eee89df60998aedcd8a3b
   rexml (3.4.4) sha256=19e0a2c3425dfbf2d4fc1189747bdb2f849b6c5e74180401b15734bc97b5d142

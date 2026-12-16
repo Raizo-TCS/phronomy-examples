@@ -17,10 +17,10 @@ and tracing into one application flow.
 | Agent lifetime | `Agent.open_scope` + scoped create/load | Releases reviewers and improver after each complete review; batch reviewers after each chunk; preserves saved history |
 | Agent | `Phronomy::Agent::Base` | Four reviewers plus a stateful improver |
 | Agent async lifecycle | `Agent#invoke_async` | Reviewer and Improver work never blocks a Workflow EventLoop action |
-| Result composition | `TaskResult#map` + `TaskResult.all_settled` | Extracts findings and gathers every review in input order, including failed or cancelled children |
+| Result composition | `AsyncResult#map` + `AsyncResult.all_settled` | Extracts findings and gathers every review in input order, including failed or cancelled children |
 | Persistent Knowledge | `knowledge:` | Reviewer criteria / improvement policy become Journal context candidates |
 | Prompt template | `Agent::Context::Instruction::PromptTemplate` | Builds the improvement request |
-| Synchronous-work boundary | `Phronomy::Blocking.call_async` | The direct RubyLLM quality-judge call is isolated from EventLoop by the bounded OffloadPool |
+| Synchronous-work boundary | `Phronomy::Invocation.run_async` | The direct RubyLLM quality-judge call is isolated from EventLoop by the bounded OffloadPool |
 | Tracing | `Phronomy::Tracing::Base` | Captures major pipeline stages |
 
 `Phronomy::Testing::Eval` is intentionally **not** used by this production-style
@@ -38,7 +38,7 @@ Workflow scheduler and does not imply CPU isolation or distributed execution.
 ## Parallel review results
 
 `start_parallel_reviews` starts all reviewer/chunk calls and returns one composed
-`TaskResult`. Phronomy owns synchronization and completion bookkeeping. The
+`AsyncResult`. Phronomy owns synchronization and completion bookkeeping. The
 application groups successful findings by reviewer, joins them in source-chunk
 order and warns about excluded failures. A result-conversion error becomes a
 failed child result, so it cannot leave the application waiting for a manually
@@ -90,10 +90,10 @@ flowchart TD
   abstraction --> results
   results -->|task_state apply| priority["Wait for review priority"]
   priority -->|User event| improve["Improver and output filter"]
-  improve --> judge["Quality judge via Blocking.call_async"]
+  improve --> judge["Quality judge via Invocation.run_async"]
   judge -->|task_state apply| done["Workflow completion"]
 ```
 
 No application `Thread.new` is required. Logical asynchronous coordination is
-represented by Phronomy TaskResults consumed by task states; synchronous
+represented by Phronomy AsyncResults consumed by task states; synchronous
 third-party work that must not run on EventLoop is isolated by `OffloadPool`.

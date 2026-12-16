@@ -23,7 +23,7 @@ require_relative "agents"
 task = "Write a technical blog post about Ruby 3.4 new features."
 
 puts "=== Multi-Agent Example ==="
-puts "TaskResult: #{task}"
+puts "Task: #{task}"
 puts
 puts "[config] Model:              #{LLMConfig::MODEL}"
 allocation = Example05Budget.current

@@ -11,7 +11,7 @@
 #                         tasks complete (default)
 #
 # Scenario: a product-review pipeline that runs sentiment analysis on five
-# reviews using Execution coordination, then dispatches two different
+# reviews using Invocation composition, then dispatches two different
 # agents on selected reviews simultaneously (dispatch_parallel).
 
 require_relative "../shared/llm_config"

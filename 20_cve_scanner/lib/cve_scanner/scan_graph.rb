@@ -6,11 +6,11 @@ module CveScanner
   MAX_LOOP_ITERATIONS = 10
 
   def self.completed_task(value, name: "cve-scanner-completed")
-    Phronomy::TaskResult.completed(value, name: name)
+    Phronomy::AsyncResult.completed(value, name: name)
   end
 
   def self.failed_task(error, name: "cve-scanner-failed")
-    Phronomy::TaskResult.failed(error, name: name)
+    Phronomy::AsyncResult.failed(error, name: name)
   end
 
   # Compatibility/injection seam used by this application and its tests.
@@ -42,14 +42,14 @@ module CveScanner
 
     return operation if operation.respond_to?(:on_complete)
 
-    Phronomy::TaskResult.completed(operation, name: "cve-scanner-stub-#{role}")
+    Phronomy::AsyncResult.completed(operation, name: "cve-scanner-stub-#{role}")
   rescue => error
-    Phronomy::TaskResult.failed(error, name: "cve-scanner-agent-#{role}")
+    Phronomy::AsyncResult.failed(error, name: "cve-scanner-agent-#{role}")
   end
 
   def self.start_agent_json_operation(agent_class, prompt, agents:, notifications:, role:)
     if ENV["CVE_SCANNER_MOCK_LLM"].present?
-      return Phronomy::TaskResult.completed(
+      return Phronomy::AsyncResult.completed(
         mock_agent_response(agent_class, prompt, notifications: notifications, role: role),
         name: "cve-scanner-mock-#{role}"
       )
@@ -88,7 +88,7 @@ module CveScanner
       parsed
     end
   rescue => error
-    Phronomy::TaskResult.failed(error, name: "cve-scanner-agent-#{role}")
+    Phronomy::AsyncResult.failed(error, name: "cve-scanner-agent-#{role}")
   end
 
   def self.build_graph(agents:, notifications: nil)
@@ -97,7 +97,7 @@ module CveScanner
 
       task_state :gather_scan_info,
         start: ->(snapshot) {
-          Phronomy::Blocking.call_async do
+          Phronomy::Invocation.run_async do
             CveScanner.node_gather_scan_info(snapshot, notifications: notifications)
           end
         },
@@ -115,7 +115,7 @@ module CveScanner
 
       task_state :run_checks,
         start: ->(snapshot) {
-          Phronomy::Blocking.call_async do
+          Phronomy::Invocation.run_async do
             CveScanner.node_run_checks(snapshot, notifications: notifications)
           end
         },
@@ -135,7 +135,7 @@ module CveScanner
 
       task_state :run_remediation,
         start: ->(snapshot) {
-          Phronomy::Blocking.call_async do
+          Phronomy::Invocation.run_async do
             CveScanner.node_run_remediation(snapshot, notifications: notifications)
           end
         },
@@ -217,7 +217,7 @@ module CveScanner
 
   end
 
-  # Runs only inside Phronomy::Blocking.call_async. The scraper and shell commands are
+  # Runs only inside Phronomy::Invocation.run_async. The scraper and shell commands are
   # blocking application I/O; they stay inside the bounded blocking pool.
   def self.node_gather_scan_info(state, notifications: nil)
     valid = state.cve_ids.select { |id| id.match?(/\ACVE-\d{4}-\d{4,}\z/i) }
@@ -272,7 +272,7 @@ module CveScanner
       vuln_status = best_available_status(state)
       message = "Check loop limit reached (#{MAX_LOOP_ITERATIONS}). Using best available assessment."
       notifications.publish(type: "log", message: message) if notifications
-      return Phronomy::TaskResult.completed(
+      return Phronomy::AsyncResult.completed(
         state.merge(
           check_decision: "done",
           check_iteration: iteration,
@@ -320,7 +320,7 @@ module CveScanner
     node_propose_checks_async(state, agents: agents, notifications: notifications).wait_result
   end
 
-  # Runs only inside Phronomy::Blocking.call_async.
+  # Runs only inside Phronomy::Invocation.run_async.
   def self.node_run_checks(state, notifications: nil)
     results = state.approved_checks.map do |command|
       {cmd: command, output: CveScanner::CommandExecutorTool.new.execute(command: command)}
@@ -333,14 +333,14 @@ module CveScanner
   end
 
   def self.node_evaluate_checks_async(state, agents:, notifications:)
-    return Phronomy::TaskResult.completed(state, name: "cve-scanner-evaluate-noop") if state.check_decision == "done" && state.approved_checks.empty?
+    return Phronomy::AsyncResult.completed(state, name: "cve-scanner-evaluate-noop") if state.check_decision == "done" && state.approved_checks.empty?
 
     if state.approved_checks.empty?
       if state.check_iteration >= MAX_LOOP_ITERATIONS
         vuln_status = best_available_status(state)
         message = "Check loop limit reached (#{MAX_LOOP_ITERATIONS}). Using best available assessment."
         notifications.publish(type: "log", message: message) if notifications
-        return Phronomy::TaskResult.completed(
+        return Phronomy::AsyncResult.completed(
           state.merge(
             check_decision: "done",
             vulnerability_status: vuln_status,
@@ -349,7 +349,7 @@ module CveScanner
           name: "cve-scanner-evaluate-limit"
         )
       end
-      return Phronomy::TaskResult.completed(state.merge(check_decision: "need_more"), name: "cve-scanner-evaluate-empty")
+      return Phronomy::AsyncResult.completed(state.merge(check_decision: "need_more"), name: "cve-scanner-evaluate-empty")
     end
 
     notifications.publish(type: "agent_step", node: "evaluate_checks", message: "Analyst evaluating command outputs...") if notifications
@@ -388,7 +388,7 @@ module CveScanner
     if iteration >= MAX_LOOP_ITERATIONS
       message = "Remediation loop limit reached (#{MAX_LOOP_ITERATIONS})."
       notifications.publish(type: "log", message: message) if notifications
-      return Phronomy::TaskResult.completed(
+      return Phronomy::AsyncResult.completed(
         state.merge(
           remediation_decision: "complete",
           remediation_iteration: iteration,
@@ -431,7 +431,7 @@ module CveScanner
     node_propose_remediation_async(state, agents: agents, notifications: notifications).wait_result
   end
 
-  # Runs only inside Phronomy::Blocking.call_async.
+  # Runs only inside Phronomy::Invocation.run_async.
   def self.node_run_remediation(state, notifications: nil)
     results = state.approved_remediations.map do |command|
       {cmd: command, output: CveScanner::CommandExecutorTool.new.execute(command: command)}
@@ -444,7 +444,7 @@ module CveScanner
   end
 
   def self.node_evaluate_remediation_async(state, agents:, notifications:)
-    return Phronomy::TaskResult.completed(state.merge(remediation_decision: "complete"), name: "cve-scanner-remediation-noop") if state.approved_remediations.empty?
+    return Phronomy::AsyncResult.completed(state.merge(remediation_decision: "complete"), name: "cve-scanner-remediation-noop") if state.approved_remediations.empty?
 
     notifications.publish(type: "agent_step", node: "evaluate_remediation", message: "Advisor evaluating remediation results...") if notifications
 
@@ -478,7 +478,7 @@ module CveScanner
       farewell = "Session ended. Thank you for using CVE Scanner."
       notifications.publish(type: "followup_answer", role: "FollowupAgent", answer: farewell, decision: "done") if notifications
       new_history = state.followup_history + [{question: request, answer: farewell}]
-      return Phronomy::TaskResult.completed(
+      return Phronomy::AsyncResult.completed(
         state.merge(
           followup_decision: "done",
           followup_request: nil,

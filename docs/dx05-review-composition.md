@@ -25,7 +25,7 @@ separate work.
 Core already synchronizes its ResultCollector with a Mutex. This change neither
 removes the need for internal synchronization nor moves reviewer-specific
 business logic into core. It removes the duplicate application counter, Mutex,
-last-result decision and private TaskResult settlement calls. No Contract or
+last-result decision and private AsyncResult settlement calls. No Contract or
 Contract dependency pair is added. The shared core graph remains 16 Contracts,
 32 static pairs and no Contract cycles.
 
@@ -57,7 +57,7 @@ def start_parallel_reviews(state)
     texts.each_with_index.map { |text, index| [key, agent_class, text, index] }
   end
 
-  result_task = Phronomy::TaskResult.deferred(name: "example-14-parallel-reviews")
+  result_task = Phronomy::AsyncResult.deferred(name: "example-14-parallel-reviews")
   outputs = REVIEWERS.to_h { |key, _| [key, Array.new(texts.length)] }
   mutex = Mutex.new
   remaining = jobs.length
@@ -120,11 +120,11 @@ def start_parallel_reviews(state)
       agent = agent_class.new(knowledge: [agent_class.review_knowledge])
       agent.invoke_async(chunk_text).map { |result| result[:output].to_s.strip }
     rescue StandardError => error
-      Phronomy::TaskResult.failed(error, name: "example-14-review-start")
+      Phronomy::AsyncResult.failed(error, name: "example-14-review-start")
     end
   end
 
-  Phronomy::TaskResult.all_settled(tasks).map do |outcomes|
+  Phronomy::AsyncResult.all_settled(tasks).map do |outcomes|
     outputs = REVIEWERS.to_h { |key, _| [key, Array.new(texts.length)] }
     outcomes.each do |outcome|
       key, agent_class, _text, index = jobs.fetch(outcome.index)
@@ -142,8 +142,7 @@ end
 
 ## Acceptance
 
-Run against the current published dependency selected by `Gemfile.phronomy`
-(`~> 0.33.0`):
+Run against the current published dependency selected by `Gemfile.phronomy`:
 
 ```bash
 unset PHRONOMY_PATH
@@ -159,7 +158,7 @@ submission failures, asynchronous failures, cancellation, delayed output
 conversion failure, blank output, all-child failure and an aggregation error.
 It also runs the real four reviewer Agents and Workflow through approval wait,
 stubbing only the HTTP LLM protocol. The controlled completion cases use private
-TaskResult factories/settlement only as test drivers, not application APIs.
+AsyncResult factories/settlement only as test drivers, not application APIs.
 
 The existing examples CI runs these root specs under Ruby 3.2, 3.3 and 3.4 with
 the pinned core commit. Live LLM quality, a permanently unsettled child and

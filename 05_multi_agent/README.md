@@ -45,7 +45,7 @@ bundle exec ruby 05_multi_agent/run.rb
 
 ```
 === Multi-Agent Example ===
-TaskResult: Write a technical blog post about Ruby 3.4 new features.
+Task: Write a technical blog post about Ruby 3.4 new features.
 
   [ResearchTool] topic=Ruby 3.4 new features
   [WriteTool] writing article...

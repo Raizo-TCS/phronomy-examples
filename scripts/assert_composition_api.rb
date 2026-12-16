@@ -2,17 +2,18 @@
 
 require "phronomy"
 
-abort "The selected core lacks TaskResult/Execution" unless
-  Phronomy.const_defined?(:TaskResult, false) && Phronomy.const_defined?(:Execution, false)
+abort "The selected core lacks AsyncResult/Execution" unless
+  Phronomy.const_defined?(:AsyncResult, false) && Phronomy.const_defined?(:Execution, false)
 abort "The selected core still exposes the removed Task constant" if Phronomy.const_defined?(:Task, false)
 abort "The selected core lacks flat_map/all_settled" unless
-  Phronomy::TaskResult.method_defined?(:flat_map) && Phronomy::TaskResult.respond_to?(:all_settled)
-abort "The selected core lacks the context-aware Blocking API" unless
-  Phronomy::Blocking.method(:call_async).parameters.include?([:key, :invocation_context])
-abort "The selected core lacks the integrated Execution entrances" unless
-  Phronomy::Execution.respond_to?(:run_async) && Phronomy::Execution.respond_to?(:run)
+  Phronomy::AsyncResult.method_defined?(:flat_map) && Phronomy::AsyncResult.respond_to?(:all_settled)
+abort "The selected core lacks the Invocation API" unless
+  Phronomy.const_defined?(:Invocation, false) &&
+    %i[run run_async compose compose_async].all? { |operation| Phronomy::Invocation.respond_to?(operation) } &&
+    Phronomy::Invocation.method(:run_async).parameters.include?([:key, :invocation_context]) &&
+    Phronomy::Execution.const_defined?(:Outcome, false)
 
-puts "TaskResult/Execution API preflight PASS"
+puts "AsyncResult/Execution API preflight PASS"
 
 abort "The selected core lacks Storage composition; set PHRONOMY_PATH to the matching refactoring checkout" unless
   Phronomy.const_defined?(:Storage, false) && Phronomy::PersistenceComposition.respond_to?(:in_memory)

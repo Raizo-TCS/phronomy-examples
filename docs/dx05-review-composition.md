@@ -142,8 +142,7 @@ end
 
 ## Acceptance
 
-Run against the current published dependency selected by `Gemfile.phronomy`
-(`~> 0.33.0`):
+Run against the current published dependency selected by `Gemfile.phronomy`:
 
 ```bash
 unset PHRONOMY_PATH

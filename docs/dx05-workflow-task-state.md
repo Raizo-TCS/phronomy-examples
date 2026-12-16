@@ -7,7 +7,7 @@ identity or delivery failure handling for every Agent call. Phronomy's new
 
 Phronomy 0.29.0 includes this DX05-D API; Phronomy 0.28.0 does not contain it.
 The current bundles and CI use the published dependency selected by
-`Gemfile.phronomy` (`~> 0.33.0`). The migration originally
+`Gemfile.phronomy`. The migration originally
 built on examples `751d143`. Use `PHRONOMY_PATH` only for an explicit local
 framework checkout, following the root README.
 

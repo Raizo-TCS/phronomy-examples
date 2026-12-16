@@ -55,7 +55,7 @@ A single read returns the file contents. Two paths with a common block
 produce ordered outcomes. An array of lambdas allows different operations,
 such as reading one file and checking another file's size. The caller can
 start all three invocations before collecting their results.
-The API requires the development core selected through PHRONOMY_PATH.
+The shared bundle provides these APIs through Phronomy 0.40.0.
 
 ## Agent lifetime
 

@@ -1,7 +1,7 @@
 # LLM and Tool contracts without a provider service
 
 From the repository root, run `bundle install` with the published Phronomy
-`~> 0.33.0` dependency selected by `Gemfile.phronomy`, then
+dependency selected by `Gemfile.phronomy`, then
 `bundle exec ruby 33_llm_tool_contracts/run.rb`.
 The result is `Result: 6`; no API key or LLM service is needed.
 

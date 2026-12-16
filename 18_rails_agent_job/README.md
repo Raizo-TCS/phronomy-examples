@@ -78,7 +78,7 @@ The Job uses `OrderedEventDelivery.open` to drain on success or failure. Token
 coalescing stays in [TokenEventBatch](app/services/token_event_batch.rb); the
 helper does not interpret event types. AgentResultJob remains the simple
 final-answer-only path. The integration uses the default published Phronomy
-`~> 0.33.0` dependency selected by `Gemfile.phronomy`.
+dependency selected by `Gemfile.phronomy`.
 
 ## Agent lifetime
 

@@ -282,7 +282,7 @@ Phronomy's authoritative contract verifies rollback across all eight repositorie
 
 ## Neutral Storage SPI 2
 
-The current bundle selects published Phronomy `~> 0.33.0` through
+The current bundle selects published Phronomy through
 `Gemfile.phronomy`. Use `PHRONOMY_PATH` only for an explicit local framework
 checkout. The Refactor 35 migration originally targeted Phronomy 0.29.0;
 the current implementation and verification instructions follow below.

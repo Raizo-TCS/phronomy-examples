@@ -1,7 +1,7 @@
 # 17 Multi-Agent Handoff
 
 This example uses `Phronomy::MultiAgent::HandoffRunner` from the default published
-Phronomy `~> 0.33.0` dependency selected by `Gemfile.phronomy`. The old 0.26.0
+Phronomy dependency selected by `Gemfile.phronomy`. The old 0.26.0
 core used the previous Runner namespace.
 
 This example uses `Phronomy::MultiAgent::HandoffRunner` and explicit

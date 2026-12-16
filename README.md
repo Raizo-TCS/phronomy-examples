@@ -1,13 +1,10 @@
 # Phronomy Examples
 
 <!-- PHRONOMY_RELEASE_OVERVIEW_BEGIN -->
-These examples use the unreleased `Invocation` and `AsyncResult` APIs.
-`Gemfile.phronomy` and all seven lockfiles pin Phronomy to
-[867d65d1a](https://github.com/Raizo-TCS/phronomy/commit/867d65d1adbe7af50cf2b941df0362c9e414a363).
-That revision still reports version 0.39.0. The published 0.39.0 gem lacks
-these APIs.
-
-The optional SQL package obtains
+These examples use the `Invocation` and `AsyncResult` APIs introduced in
+[Phronomy 0.40.0](https://github.com/Raizo-TCS/phronomy/releases/tag/v0.40.0).
+`Gemfile.phronomy` allows `~> 0.40.0` and all seven lockfiles select the
+published 0.40.0 gem. The optional SQL package obtains
 canonical resources from the public `PersistenceComposition.resources` API.
 The dependency update does not itself run migrations. The optional SQL identity
 receipt table enables additional recovery only after all Store writers support it.
@@ -54,9 +51,9 @@ Embeddings live in `Phronomy::Embeddings`; loaders and splitters live in
 [r8 unit 6 migration](R8-UNIT6.md) for the historical migration steps.
 
 <!-- PHRONOMY_RELEASE_CI_BEGIN -->
-CI installs the pinned Git dependency using the committed lockfiles.
-Hosted Worker CI checks the repository, exact revision and Invocation API,
-then reports the loaded path with `PHRONOMY_PATH` unset. It runs Examples 34, 35 and 36 and the GC probe
+CI installs the published RubyGems dependency using committed lockfiles.
+Hosted Worker CI verifies Phronomy 0.40.0, its RubyGems source, loaded
+path and Invocation API with `PHRONOMY_PATH` unset. It runs Examples 34, 35 and 36 and the GC probe
 (`RECORDS=5 MORE_WORK=1`) on Ubuntu 24.04 with Ruby 3.2.3/3.3.6 and Ubuntu
 26.04 with Ruby 3.2.11/3.3.13. To verify a local framework checkout, export
 `PHRONOMY_PATH` and run `scripts/update_phronomy.sh` first.
@@ -69,7 +66,7 @@ separately; Rails and PostgreSQL use their own bundle directories. A lockfile
 change triggers dependency installation for the new lockfile; it does not reuse
 the old dependency selection.
 
-All tests and the Worker revision and source checks run on cache hits too.
+All tests and the Worker version and source checks run on cache hits too.
 The existing Ubuntu 24.04 / Ruby 3.2.3 Worker job deliberately does not restore
 a gem cache, preserving a fresh installation check in the main example
 workflow.
@@ -268,9 +265,9 @@ DX1/DX2 require Phronomy 0.31 or later; 0.30.1 does not expose these APIs.
 Worker Examples 34–36 require 0.32.0; 0.31.0 does not provide `start_hosted`.
 
 <!-- PHRONOMY_RELEASE_DEPENDENCY_BEGIN -->
-The shared dependency pins the Git revision for all seven bundles.
-The SQL package uses the public composition catalog API. Keep
-`PHRONOMY_PATH` unset to verify the pinned revision.
+The shared dependency allows `~> 0.40.0`, and all seven lockfiles select
+published Phronomy 0.40.0. The SQL package requires its public composition
+catalog API. Keep `PHRONOMY_PATH` unset when verifying the published gem.
 
 ```bash
 unset PHRONOMY_PATH
@@ -280,10 +277,9 @@ unset PHRONOMY_PATH
 <!-- PHRONOMY_RELEASE_DEPENDENCY_END -->
 
 Example 22 requires the public SharedState sharing and Context budgeting APIs
-published in Phronomy 0.33.0. Its deterministic tests use the same pinned
-revision as the other examples. See [Example 22](22_shared_state/README.md)
-for setup and the separate
-real-model acceptance requirements.
+published in Phronomy 0.33.0. Its deterministic tests use the same published
+gem as the other examples. See [Example 22](22_shared_state/README.md)
+for setup and the separate real-model acceptance requirements.
 
 For local framework development, set `PHRONOMY_PATH` to an explicit checkout and
 repeat the dependency update before verification. Do not commit local core paths

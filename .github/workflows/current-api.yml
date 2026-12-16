@@ -64,21 +64,18 @@ jobs:
           working-directory: examples/30_sqlite_persistence
           # Keep one existing Worker condition as a fresh-install check.
           bundler-cache: ${{ matrix.ruby != '3.2.3' }}
-      - name: Install the pinned dependencies without a cache
+      - name: Install the published gem without a cache
         if: matrix.ruby == '3.2.3'
         run: bundle install
-      - name: Verify the pinned Phronomy revision and source
+      - name: Verify the published gem version and source
         run: |
           bundle exec ruby -rbundler -rphronomy -e '
             abort "PHRONOMY_PATH must be unset" if ENV.key?("PHRONOMY_PATH")
             spec = Gem.loaded_specs.fetch("phronomy")
             source = Bundler.load.specs.find { |item| item.name == "phronomy" }.source
-            expected = "867d65d1adbe7af50cf2b941df0362c9e414a363"
-            abort "Expected the Phronomy Git source" unless source.is_a?(Bundler::Source::Git) &&
-              source.uri == "https://github.com/Raizo-TCS/phronomy.git"
-            abort "Unexpected Phronomy revision" unless source.ref == expected && source.revision == expected
+            abort "Wrong published version" unless spec.version.to_s == "0.40.0"
+            abort "Phronomy must come from RubyGems" unless source.is_a?(Bundler::Source::Rubygems)
             abort "Missing Invocation API" unless Phronomy::Invocation.respond_to?(:compose_async)
-            puts "Phronomy revision: #{source.revision}"
             puts "Phronomy #{spec.version}"
             puts "Loaded gem: #{spec.full_gem_path}"
             puts "Dependency source: #{source}"

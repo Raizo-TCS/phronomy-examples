@@ -23,7 +23,7 @@ RSpec.describe "Parallel code review result composition" do
           response
         end
       end
-      Phronomy::TaskResult.completed(agent)
+      Phronomy::AsyncResult.completed(agent)
     end
     klass
   end
@@ -60,14 +60,14 @@ RSpec.describe "Parallel code review result composition" do
     it "handles one already-completed invocation and the whole-source fallback" do
       stub_const("REVIEWERS", {first: first_reviewer})
       chunks.clear
-      responses[["FirstReviewer", "whole source"]] = Phronomy::TaskResult.completed({output: "  finding \n"})
+      responses[["FirstReviewer", "whole source"]] = Phronomy::AsyncResult.completed({output: "  finding \n"})
       expect(start.wait_result(timeout: 2)).to eq(first: "finding")
       expect(started).to eq([["FirstReviewer", "whole source"]])
     end
 
     it "starts all invocations before waiting and preserves chunk order under reverse completion" do
       %w[FirstReviewer SecondReviewer].each do |name|
-        %w[first second].each { |text| responses[[name, text]] = Phronomy::TaskResult.deferred }
+        %w[first second].each { |text| responses[[name, text]] = Phronomy::AsyncResult.deferred }
       end
       combined = start
       expect(started).to eq(responses.keys)
@@ -84,7 +84,7 @@ RSpec.describe "Parallel code review result composition" do
     it "does not lose results when many independent completions race" do
       chunks.replace(20.times.map { |index| {text: index.to_s} })
       %w[FirstReviewer SecondReviewer].each do |name|
-        20.times { |index| responses[[name, index.to_s]] = Phronomy::TaskResult.deferred }
+        20.times { |index| responses[[name, index.to_s]] = Phronomy::AsyncResult.deferred }
       end
       combined = start
       workers = responses.to_a.reverse.map do |(name, text), task|
@@ -102,8 +102,8 @@ RSpec.describe "Parallel code review result composition" do
     it "retains successful peers when Agent construction raises" do
       chunks.replace([{text: "first"}])
       error = IOError.new("construction failed")
-      allow(agents).to receive(:create_async).with(first_reviewer, knowledge: ["FirstReviewer criteria"]).and_return(Phronomy::TaskResult.failed(error))
-      responses[["SecondReviewer", "first"]] = Phronomy::TaskResult.completed({output: "peer finding"})
+      allow(agents).to receive(:create_async).with(first_reviewer, knowledge: ["FirstReviewer criteria"]).and_return(Phronomy::AsyncResult.failed(error))
+      responses[["SecondReviewer", "first"]] = Phronomy::AsyncResult.completed({output: "peer finding"})
       expect(start.wait_result(timeout: 2)).to eq(first: "", second: "peer finding")
       expect(warnings).to eq(["[FirstReviewer] chunk 1/1: IOError: construction failed"])
     end
@@ -111,7 +111,7 @@ RSpec.describe "Parallel code review result composition" do
     it "retains successful chunks when invoke_async raises at startup without retrying" do
       stub_const("REVIEWERS", {first: first_reviewer})
       responses[["FirstReviewer", "first"]] = IOError.new("admission failed")
-      responses[["FirstReviewer", "second"]] = Phronomy::TaskResult.completed({output: "usable"})
+      responses[["FirstReviewer", "second"]] = Phronomy::AsyncResult.completed({output: "usable"})
       expect(start.wait_result(timeout: 2)).to eq(first: "usable")
       expect(started).to eq([["FirstReviewer", "first"], ["FirstReviewer", "second"]])
       expect(warnings).to eq(["[FirstReviewer] chunk 1/2: IOError: admission failed"])
@@ -119,8 +119,8 @@ RSpec.describe "Parallel code review result composition" do
 
     it "waits for all results before warning about asynchronous failures in input order" do
       stub_const("REVIEWERS", {first: first_reviewer})
-      one = responses[["FirstReviewer", "first"]] = Phronomy::TaskResult.deferred
-      two = responses[["FirstReviewer", "second"]] = Phronomy::TaskResult.deferred
+      one = responses[["FirstReviewer", "first"]] = Phronomy::AsyncResult.deferred
+      two = responses[["FirstReviewer", "second"]] = Phronomy::AsyncResult.deferred
       combined = start
       two.fail(IOError.new("second failed"))
       expect(combined).not_to be_done
@@ -135,8 +135,8 @@ RSpec.describe "Parallel code review result composition" do
 
     it "excludes a cancelled child while letting its peer finish" do
       stub_const("REVIEWERS", {first: first_reviewer})
-      one = responses[["FirstReviewer", "first"]] = Phronomy::TaskResult.deferred
-      two = responses[["FirstReviewer", "second"]] = Phronomy::TaskResult.deferred
+      one = responses[["FirstReviewer", "first"]] = Phronomy::AsyncResult.deferred
+      two = responses[["FirstReviewer", "second"]] = Phronomy::AsyncResult.deferred
       combined = start
       error = Phronomy::CancellationError.new("cancel requested")
       one.cancel!(error)
@@ -151,8 +151,8 @@ RSpec.describe "Parallel code review result composition" do
 
     it "collects delayed output transformation failure instead of leaving completion pending" do
       stub_const("REVIEWERS", {first: first_reviewer})
-      one = responses[["FirstReviewer", "first"]] = Phronomy::TaskResult.deferred
-      responses[["FirstReviewer", "second"]] = Phronomy::TaskResult.completed({output: "usable"})
+      one = responses[["FirstReviewer", "first"]] = Phronomy::AsyncResult.deferred
+      responses[["FirstReviewer", "second"]] = Phronomy::AsyncResult.completed({output: "usable"})
       combined = start
       invalid_output = Object.new
       def invalid_output.to_s = raise(TypeError, "unusable output")
@@ -166,7 +166,7 @@ RSpec.describe "Parallel code review result composition" do
       stub_const("REVIEWERS", {first: first_reviewer})
       chunks.replace((1..4).map { |index| {text: index.to_s} })
       [{}, {output: nil}, {output: " \n "}, {output: " usable "}].each_with_index do |value, index|
-        responses[["FirstReviewer", (index + 1).to_s]] = Phronomy::TaskResult.completed(value)
+        responses[["FirstReviewer", (index + 1).to_s]] = Phronomy::AsyncResult.completed(value)
       end
       expect(start.wait_result(timeout: 2)).to eq(first: "usable")
       expect(warnings).to be_empty
@@ -175,7 +175,7 @@ RSpec.describe "Parallel code review result composition" do
     it "returns all reviewer keys with empty findings when every child fails" do
       %w[FirstReviewer SecondReviewer].each do |name|
         %w[first second].each do |text|
-          responses[[name, text]] = Phronomy::TaskResult.failed(IOError.new("unavailable"))
+          responses[[name, text]] = Phronomy::AsyncResult.failed(IOError.new("unavailable"))
         end
       end
       expect(start.wait_result(timeout: 2)).to eq(first: "", second: "")
@@ -186,7 +186,7 @@ RSpec.describe "Parallel code review result composition" do
     it "surfaces an application aggregation error through the returned result" do
       stub_const("REVIEWERS", {first: first_reviewer})
       chunks.replace([{text: "first"}])
-      responses[["FirstReviewer", "first"]] = Phronomy::TaskResult.failed(IOError.new("child failed"))
+      responses[["FirstReviewer", "first"]] = Phronomy::AsyncResult.failed(IOError.new("child failed"))
       reporting_error = IOError.new("stderr unavailable")
       allow(application).to receive(:warn).and_raise(reporting_error)
       expect { start.wait_result(timeout: 2) }.to raise_error { |error| expect(error).to equal(reporting_error) }

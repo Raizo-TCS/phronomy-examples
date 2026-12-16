@@ -1,8 +1,13 @@
 # Phronomy Examples
 
 <!-- PHRONOMY_RELEASE_OVERVIEW_BEGIN -->
-These examples use published Phronomy `~> 0.39.0` through
-`Gemfile.phronomy` and all seven lockfiles. The optional SQL package obtains
+These examples use the unreleased `Invocation` and `AsyncResult` APIs.
+`Gemfile.phronomy` and all seven lockfiles pin Phronomy to
+[867d65d1a](https://github.com/Raizo-TCS/phronomy/commit/867d65d1adbe7af50cf2b941df0362c9e414a363).
+That revision still reports version 0.39.0. The published 0.39.0 gem lacks
+these APIs.
+
+The optional SQL package obtains
 canonical resources from the public `PersistenceComposition.resources` API.
 The dependency update does not itself run migrations. The optional SQL identity
 receipt table enables additional recovery only after all Store writers support it.
@@ -28,7 +33,7 @@ guide. Local framework development can still select a checkout explicitly with
 `PHRONOMY_PATH`.
 
 DX05-C moves example 14's parallel-review completion bookkeeping to the existing
-`TaskResult.all_settled` API. Reviewer grouping and partial-failure policy stay in
+`AsyncResult.all_settled` API. Reviewer grouping and partial-failure policy stay in
 the application; see the [before/after comparison](docs/dx05-review-composition.md).
 DX05-C itself introduces no new core API.
 
@@ -49,9 +54,9 @@ Embeddings live in `Phronomy::Embeddings`; loaders and splitters live in
 [r8 unit 6 migration](R8-UNIT6.md) for the historical migration steps.
 
 <!-- PHRONOMY_RELEASE_CI_BEGIN -->
-CI installs the published RubyGems dependency using committed lockfiles.
-Hosted Worker CI verifies Phronomy 0.39.0, its RubyGems source and loaded
-path with `PHRONOMY_PATH` unset. It runs Examples 34, 35 and 36 and the GC probe
+CI installs the pinned Git dependency using the committed lockfiles.
+Hosted Worker CI checks the repository, exact revision and Invocation API,
+then reports the loaded path with `PHRONOMY_PATH` unset. It runs Examples 34, 35 and 36 and the GC probe
 (`RECORDS=5 MORE_WORK=1`) on Ubuntu 24.04 with Ruby 3.2.3/3.3.6 and Ubuntu
 26.04 with Ruby 3.2.11/3.3.13. To verify a local framework checkout, export
 `PHRONOMY_PATH` and run `scripts/update_phronomy.sh` first.
@@ -64,9 +69,9 @@ separately; Rails and PostgreSQL use their own bundle directories. A lockfile
 change triggers dependency installation for the new lockfile; it does not reuse
 the old dependency selection.
 
-All tests and the Worker published-version/source checks run on cache hits too.
+All tests and the Worker revision and source checks run on cache hits too.
 The existing Ubuntu 24.04 / Ruby 3.2.3 Worker job deliberately does not restore
-a gem cache, preserving a fresh RubyGems installation check in the main example
+a gem cache, preserving a fresh installation check in the main example
 workflow.
 Dependency auditing continues to update its advisory database on every run.
 If a native-extension cache becomes incompatible after a runner update, change
@@ -237,11 +242,11 @@ Runtime
   ├─ EventLoop-driven timers
   └─ metrics / shutdown lifecycle
 
-TaskResult = completion handle, not an execution backend
+AsyncResult = completion handle, not an execution backend
 ```
 
 Application code composes public APIs such as `invoke_async`, `stream_async`,
-`Workflow#signal`, `TaskResult#on_complete`, `TaskResult#map`, and cancellation tokens. It
+`Workflow#signal`, `AsyncResult#on_complete`, `AsyncResult#map`, and cancellation tokens. It
 does not schedule arbitrary Runtime tasks, select a scheduler/backend, or post
 internal Event objects directly.
 
@@ -263,9 +268,9 @@ DX1/DX2 require Phronomy 0.31 or later; 0.30.1 does not expose these APIs.
 Worker Examples 34–36 require 0.32.0; 0.31.0 does not provide `start_hosted`.
 
 <!-- PHRONOMY_RELEASE_DEPENDENCY_BEGIN -->
-The shared dependency allows `~> 0.39.0`, and all seven lockfiles select
-published Phronomy 0.39.0. The SQL package requires its public composition
-catalog API. Keep `PHRONOMY_PATH` unset to verify the published dependency:
+The shared dependency pins the Git revision for all seven bundles.
+The SQL package uses the public composition catalog API. Keep
+`PHRONOMY_PATH` unset to verify the pinned revision.
 
 ```bash
 unset PHRONOMY_PATH
@@ -275,9 +280,9 @@ unset PHRONOMY_PATH
 <!-- PHRONOMY_RELEASE_DEPENDENCY_END -->
 
 Example 22 requires the public SharedState sharing and Context budgeting APIs
-published in Phronomy 0.33.0. Its deterministic tests use the released gem, as do
-the shared dependency, all seven lockfiles and the Hosted Worker CI version
-assertion. See [Example 22](22_shared_state/README.md) for setup and the separate
+published in Phronomy 0.33.0. Its deterministic tests use the same pinned
+revision as the other examples. See [Example 22](22_shared_state/README.md)
+for setup and the separate
 real-model acceptance requirements.
 
 For local framework development, set `PHRONOMY_PATH` to an explicit checkout and
@@ -328,7 +333,7 @@ usable without a PostgreSQL server.
 | `25_event_loop` | EventLoop/FSMSession + OffloadPool completion events |
 | `26_agent_event_loop` | Agent async events → Workflow signal; timeout |
 | `23_bounded_parallel` | Bounded child-Agent fan-out |
-| `32_async_composition` | Basic and asynchronously evaluated majority voting with Execution and TaskResult |
+| `32_async_composition` | Basic and asynchronously evaluated majority voting with Invocation and AsyncResult |
 | [34_worker_approval](34_worker_approval/README.md) | Standalone approval across two Ruby workers, including pre-ACK process loss |
 | [35_workflow_child_approval](35_workflow_child_approval/README.md) | Two Workflows share one Agent and receive their own durable child results across workers |
 | [36_native_child_approval](36_native_child_approval/README.md) | Native child approvals can move across workers. After completion, the final worker unloads the parent/child pair and a fresh worker continues the same conversation from SQLite |
@@ -341,7 +346,7 @@ usable without a PostgreSQL server.
 | `17_multi_agent_handoff` | Handoff |
 | `21_team_coordinator` | Stateful worker assignment |
 | `22_shared_state` | Shared Agent state |
-| `23_bounded_parallel` | Execution-backed bounded Orchestrator pattern |
+| `23_bounded_parallel` | Invocation-backed bounded Orchestrator pattern |
 
 ### MCP and integrations
 
@@ -377,7 +382,7 @@ A worker pool should not be assumed to imply parallel execution.
 
 ## Verification
 
-From the repository root, install/update all published-gem bundles first:
+From the repository root, install or update all seven bundles.
 
 ```bash
 unset PHRONOMY_PATH

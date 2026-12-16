@@ -22,9 +22,11 @@ def ruby_files():
 for path in ruby_files():
     text = path.read_text(encoding="utf-8")
     if re.search(r"Phronomy::Task\b", text):
-        fail(path, "removed Phronomy::Task name remains; use Phronomy::TaskResult")
+        fail(path, "removed Phronomy::Task name remains; use Phronomy::AsyncResult")
+    if re.search(r"Phronomy::(?:TaskResult|Blocking|Runnable)\b|Phronomy::Execution\.run(?:_async)?\b", text):
+        fail(path, "removed execution API remains, use Invocation and AsyncResult")
     if re.search(r"\bfan_out(?:_async)?\s*\(", text):
-        fail(path, "removed fan_out API remains; use Execution or dispatch_parallel")
+        fail(path, "removed fan_out API remains; use Invocation.compose_async or dispatch_parallel")
     if "Phronomy::Agent::Context::Capability::Base" in text:
         fail(path, "legacy Capability::Base spelling remains; use Phronomy::Tool::Base")
     for removed in ["Phronomy::Agent::Context::Instruction::PromptTemplate", "Phronomy::Agent::LLMInputPatch", "Phronomy::Agent::ContextPolicy", "Phronomy::Agent::Selection"]:

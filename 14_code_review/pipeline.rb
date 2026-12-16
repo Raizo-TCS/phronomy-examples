@@ -95,11 +95,11 @@ def start_parallel_reviews(state, agents:)
         agent.invoke_async(chunk_text)
       end.map { |result| result[:output].to_s.strip }
     rescue StandardError => error
-      Phronomy::TaskResult.failed(error, name: "example-14-review-start")
+      Phronomy::AsyncResult.failed(error, name: "example-14-review-start")
     end
   end
 
-  Phronomy::TaskResult.all_settled(tasks).map do |outcomes|
+  Phronomy::AsyncResult.all_settled(tasks).map do |outcomes|
     outputs = REVIEWERS.to_h { |key, _| [key, Array.new(texts.length)] }
     outcomes.each do |outcome|
       key, agent_class, _text, index = jobs.fetch(outcome.index)
@@ -151,7 +151,7 @@ def start_improvement(snapshot, agents:)
 [ImproverAgent] Generating improvements..."
   # The load-or-create application policy runs off EventLoop. Scope owns both
   # materializations; waiting for the Agent call never occupies this worker.
-  operation = Phronomy::Blocking.call_async do
+  operation = Phronomy::Invocation.run_async do
     load_or_create_improver(snapshot, agents: agents)
   end.flat_map do |agent|
     agent.invoke_async({message: user_prompt, priority: snapshot.priority || "security"})
@@ -171,7 +171,7 @@ def start_improvement(snapshot, agents:)
     value
   end
 rescue => error
-  Phronomy::TaskResult.failed(error, name: "example-14-improvement")
+  Phronomy::AsyncResult.failed(error, name: "example-14-improvement")
 end
 
 def build_quality_scores(state)
@@ -214,7 +214,7 @@ def build_pipeline(agents:)
 
     task_state :evaluate,
       start: ->(snapshot) {
-        Phronomy::Blocking.call_async do
+        Phronomy::Invocation.run_async do
           Phronomy.configuration.tracer.trace("evaluate", input: snapshot.priority) do |_span|
             [build_quality_scores(snapshot), nil]
           end

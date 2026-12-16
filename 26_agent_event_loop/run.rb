@@ -28,7 +28,7 @@ end
 puts "=== 26 Agent async events + Workflow coordination ==="
 puts
 
-puts "--- Pattern 1: invoke_async lifecycle event + TaskResult result ---"
+puts "--- Pattern 1: invoke_async lifecycle event + AsyncResult result ---"
 
 Phronomy::Agent.open_scope do |agents|
   events = []
@@ -51,7 +51,7 @@ Phronomy::Agent.open_scope do |agents|
   puts "Events:       #{events.inspect}"
   puts
 
-  puts "--- Pattern 2: Agent TaskResult completion advances a task_state ---"
+  puts "--- Pattern 2: Agent AsyncResult completion advances a task_state ---"
 end
 
 class TranslationState
@@ -83,7 +83,7 @@ Phronomy::Agent.open_scope do |agents|
   end
 
   workflow_result = OutputValidator.validate(
-    "Agent TaskResult completion advances Workflow",
+    "Agent AsyncResult completion advances Workflow",
     check: ->(r) { r.answer.to_s.length >= 2 }
   ) do
     translation_workflow.invoke(

@@ -24,9 +24,9 @@ automatic retry, cancellation group or durable message queue.
 | Owner | Responsibility |
 |---|---|
 | Application | Choose operation boundaries, Agent class/ID, shared Store, payloads, retry and business status |
-| C04 Agent scope | Own newly materialized incarnations, await a returned TaskResult, attempt safe release of each owned Agent, preserve primary failures |
+| C04 Agent scope | Own newly materialized incarnations, await a returned AsyncResult, attempt safe release of each owned Agent, preserve primary failures |
 | C02 Workflow | Own task-state progress and result application; the application injects the Agent scope into start callbacks |
-| C13 Execution | Existing TaskResult completion, cancellation and physical-completion contracts |
+| C13 Execution | Existing AsyncResult completion, cancellation and physical-completion contracts |
 | Engine (execution implementation, not C01) | Runs the existing EventLoop and work; no new scheduler or blocking EventLoop work |
 | M91 OrderedEventDelivery | Existing ordered buffering and drain; no knowledge of Rails, scan status or Agent ownership |
 | C07 Persistence | Existing persistence and transaction contracts; no Agent- or Rails-specific release policy |

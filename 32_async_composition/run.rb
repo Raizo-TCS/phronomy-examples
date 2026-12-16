@@ -27,7 +27,7 @@ begin
   report.fetch(:outcomes).each do |outcome|
     puts "Voter #{outcome.index}: #{outcome.status} #{outcome.value || outcome.error&.message}"
   end
-rescue Phronomy::ExecutionTimeoutError, Phronomy::ExecutionCancellationError => error
+rescue Phronomy::ExecutionTimeoutError, Phronomy::ExecutionCancellationError, Phronomy::ExecutionIncompleteError => error
   warn error.message
   error.outcomes.each { |outcome| warn "Voter #{outcome.index}: #{outcome.status}" }
   raise

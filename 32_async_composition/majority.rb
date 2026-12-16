@@ -29,9 +29,9 @@ module AsyncMajority
 
   # Basic example: the short synchronous vote conversion uses map.
   def self.run_async(agents, question:, timeout: 30, invocation_context: nil)
-    Phronomy::Execution.run_async(agents, timeout: timeout,
-      invocation_context: invocation_context) do |agent, execution|
-      agent.invoke_async(question, invocation_context: execution.invocation_context)
+    Phronomy::Invocation.compose_async(agents, timeout: timeout,
+      invocation_context: invocation_context) do |agent, invocation|
+      agent.invoke_async(question, invocation_context: invocation.context)
         .map { |response| vote(response) }
     end.map { |outcomes| decide(outcomes) }
   end
@@ -40,14 +40,14 @@ module AsyncMajority
   # Each pair has distinct live Agent instances; no voter/evaluator is invoked
   # concurrently a second time. Both operations explicitly share this run's scope.
   def self.run_evaluated_async(pairs, question:, timeout: 30, invocation_context: nil)
-    Phronomy::Execution.run_async(pairs, timeout: timeout,
-      invocation_context: invocation_context) do |pair, execution|
+    Phronomy::Invocation.compose_async(pairs, timeout: timeout,
+      invocation_context: invocation_context) do |pair, invocation|
       pair.fetch(:voter).invoke_async(question,
-        invocation_context: execution.invocation_context).flat_map do |response|
+        invocation_context: invocation.context).flat_map do |response|
         pair.fetch(:evaluator).invoke_async(
           "Question: #{question}\nProposed answer: #{response.fetch(:output)}\n" \
           "Return YES if the proposed answer is supported; otherwise return NO.",
-          invocation_context: execution.invocation_context
+          invocation_context: invocation.context
         ).map { |evaluation| vote(evaluation) }
       end
     end.map { |outcomes| decide(outcomes) }

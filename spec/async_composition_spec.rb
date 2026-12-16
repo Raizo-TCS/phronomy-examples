@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "open3"
 require_relative "../32_async_composition/majority"
 require_relative "../32_async_composition/agents"
 
@@ -41,5 +42,20 @@ RSpec.describe "Async majority application" do
     expect { result.wait_result }.to raise_error(Phronomy::ExecutionTimeoutError) { |error|
       expect(error.outcomes.first.status).to eq(:unfinished)
     }
+  end
+end
+
+RSpec.describe "File operation composition" do
+  it "returns the same byte counts for single, shared and independent jobs" do
+    root = File.expand_path("../32_async_composition", __dir__)
+    output, errors, status = Open3.capture3(RbConfig.ruby, File.join(root, "files.rb"))
+    expect(status).to be_success, errors
+    first, last = %w[agents.rb majority.rb].map { |file| File.size(File.join(root, file)) }
+    expect(output.lines.map(&:chomp)).to eq([
+      "Single read: #{first} bytes",
+      "agents.rb: #{first} bytes",
+      "majority.rb: #{last} bytes",
+      "Mixed operations: #{first} bytes read, #{last} bytes reported"
+    ])
   end
 end

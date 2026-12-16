@@ -204,7 +204,7 @@ RSpec.describe "CVE scan Job notifications" do
           [:create, :create_async].each do |method|
             allow(agents).to receive(method).and_wrap_original do |materialize, *args, **kwargs|
               value = materialize.call(*args, **kwargs)
-              if value.is_a?(Phronomy::TaskResult)
+              if value.is_a?(Phronomy::AsyncResult)
                 value.map { |agent| owned << agent; agent }
               else
                 owned << value

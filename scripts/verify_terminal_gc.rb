@@ -71,7 +71,7 @@ def terminal_owners(stores, mode, index, dbpath)
 end
 
 def advance_event_loop(registry)
-  completion = Phronomy::TaskResult.deferred
+  completion = Phronomy::AsyncResult.deferred
   command = Struct.new(:coordinator)
   receiver = Object.new
   receiver.define_singleton_method(:deliver_on_event_loop) { |_item| completion.complete(true) }

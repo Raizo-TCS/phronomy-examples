@@ -18,20 +18,20 @@ RSpec.describe "Application result transformation and Workflow task states" do
     agent = double("ImproverAgent")
     allow(application).to receive(:load_or_create_improver).and_return(agent)
     expect(agent).to receive(:invoke_async).with({message: "prompt", priority: "security"})
-      .and_return(Phronomy::TaskResult.completed({output: "candidate", metadata: "kept by source TaskResult"}))
+      .and_return(Phronomy::AsyncResult.completed({output: "candidate", metadata: "kept by source AsyncResult"}))
     expect(CODE_OUTPUT_GUARDRAIL).to receive(:call).with("candidate")
       .and_raise(Phronomy::FilterBlockError, "warning only")
     expect(application.send(:start_improvement, snapshot, agents: agents).wait_result).to eq("candidate")
   end
 
   it "preserves optional output extraction instead of introducing a fetch requirement" do
-    agent = double("ImproverAgent", invoke_async: Phronomy::TaskResult.completed({}))
+    agent = double("ImproverAgent", invoke_async: Phronomy::AsyncResult.completed({}))
     allow(application).to receive(:load_or_create_improver).and_return(agent)
     allow(CODE_OUTPUT_GUARDRAIL).to receive(:call)
     expect(application.send(:start_improvement, snapshot, agents: agents).wait_result).to eq("")
   end
 
-  it "turns a startup exception into a failed TaskResult with the original error" do
+  it "turns a startup exception into a failed AsyncResult with the original error" do
     error = RuntimeError.new("Agent could not be loaded")
     allow(application).to receive(:load_or_create_improver).and_raise(error)
     task = application.send(:start_improvement, snapshot, agents: agents)

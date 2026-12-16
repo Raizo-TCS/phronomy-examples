@@ -13,7 +13,7 @@ Demonstrates bounded child-Agent fan-out through
 - **`on_error: :raise`** — propagate the first child error according to the
   Orchestrator contract (default).
 
-Orchestrator delegates fan-out and fan-in control to Phronomy::Execution.
+Orchestrator delegates fan-out and fan-in control to `Phronomy::Invocation.compose_async`.
 The existing max_concurrency limit bounds active child invocations. Child Agents retain their own Agent
 FSMSessions; unavoidable provider I/O is isolated by Phronomy's blocking-I/O
 boundary rather than by creating one application Thread per child.
@@ -36,7 +36,7 @@ passes:
 | Keyword extraction agent | `KeywordExtractor` | Extracts the three most important keywords from a review |
 | Multi-agent orchestrator | `Phronomy::MultiAgent::Orchestrator` | Superclass for `ReviewOrchestrator`; provides `dispatch_parallel` |
 | Homogeneous fan-out | `ReviewOrchestrator#analyze_sentiments` / `dispatch_parallel` | Runs the same Agent definition on multiple inputs with bounded active child invocations |
-| Heterogeneous fan-out | `ReviewOrchestrator#mixed_analysis` / `dispatch_parallel` | Runs different Agent definitions on different inputs through the common Execution engine |
+| Heterogeneous fan-out | `ReviewOrchestrator#mixed_analysis` / `dispatch_parallel` | Runs different Agent definitions on different inputs through the same parent session |
 | Output validation helper | `OutputValidator.validate` | Asserts post-conditions on fan-out results in the example script |
 
 ## How to Run

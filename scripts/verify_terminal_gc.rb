@@ -67,15 +67,18 @@ def terminal_owners(stores, mode, index, dbpath)
   end
   after = contents_digest(dbpath)
   raise "Logical DB digest unexpected" if (before == after) == (mode == "forget-control")
-  [refs, [parent, identity.agent_id], [execution, request.execution_id], before, after, agent.__execution_environment.registry]
+  environment = agent.__execution_environment
+  # The published 0.40.0 runtime delivers commands through its registry.
+  delivery = environment.respond_to?(:receiver) ? environment.receiver : environment.registry
+  [refs, [parent, identity.agent_id], [execution, request.execution_id], before, after, delivery]
 end
 
-def advance_event_loop(registry)
+def advance_event_loop(delivery)
   completion = Phronomy::AsyncResult.deferred
   command = Struct.new(:coordinator)
   receiver = Object.new
   receiver.define_singleton_method(:deliver_on_event_loop) { |_item| completion.complete(true) }
-  raise unless registry.post(command.new(receiver), completion: completion)
+  raise unless delivery.post(command.new(receiver), completion: completion)
   completion.wait_result(timeout: 3)
 end
 
@@ -87,9 +90,9 @@ Dir.mktmpdir do |directory|
   mode = ARGV.fetch(0)
   runs = Integer(ENV.fetch("RECORDS","1"))
   records = (1..runs).map { |index| Thread.new { terminal_owners(stores, mode, index, dbpath) }.value }
-  registry = records.last.last
+  delivery = records.last.last
   # Clear the last delivered command as in the standalone lifetime regression.
-  advance_event_loop(registry)
+  advance_event_loop(delivery)
   3.times { GC.start(full_mark: true, immediate_sweep: true) }
   initial = records.map { |entry| entry.first.map { |ref| !!ref.weakref_alive? } }
   if ENV["MORE_WORK"] == "1"
@@ -100,7 +103,7 @@ Dir.mktmpdir do |directory|
         raise unless other.unload!
       end.value
     end
-    advance_event_loop(registry)
+    advance_event_loop(delivery)
     3.times { GC.start(full_mark: true, immediate_sweep: true) }
   end
   results = records.map do |refs, ids, executions, before, after, _|

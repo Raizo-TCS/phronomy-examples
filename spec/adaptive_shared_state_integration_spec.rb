@@ -65,6 +65,14 @@ RSpec.describe "Adaptive shared-state execution" do
     end
   end
 
+  def expect_shared_review_instructions(request)
+    system = request.fetch("messages").find { |message| message["role"] == "system" }.fetch("content")
+    expect(system).to match(/first response.*only read_store\(\{\}\)/i)
+    expect(system).to match(/shared_findings_page.*list_files.*read_file.*write_finding/m)
+    listing = request.fetch("tools").find { |tool| tool.dig("function", "name") == "list_files" }
+    expect(listing.dig("function", "description")).not_to match(/call this first/i)
+  end
+
   def expect_paired_shared_pages(request, expected_snapshots:)
     receipts = latest_tool_results(request).select do |message|
       JSON.parse(message.fetch("content"))["type"] == "shared_findings_request"
@@ -398,6 +406,7 @@ RSpec.describe "Adaptive shared-state execution" do
     results = %w[review-alpha review-beta].map { |input| team.invoke(input) }
 
     expect(transport.calls.length).to eq(54)
+    transport.calls.each_slice(3) { |turn| expect_shared_review_instructions(turn.first) }
     expect(results.map { |result| result.fetch(:cycles) }).to eq([3, 3])
     expect(results.map { |result| result.fetch(:output).fetch(:count) }).to eq([9, 9])
     results.zip(%w[review-alpha review-beta]).each do |result, label|

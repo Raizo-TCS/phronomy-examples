@@ -62,7 +62,8 @@ class CodeReviewTeam
     shared_findings_page knowledge, identified by tool_call_id. Read the page there.
     Page sizes adapt to the loaded context window and the complete Tool exchange.
     Records contain stable IDs and complete text when it fits in the response budget.
-    Use next_before_id as before_id to continue to older records.
+    Start with read_store({}). Omit before_id on the first page. Never pass zero.
+    To read older records, pass a positive next_before_id from the last page as before_id.
     Use read_store with query (such as a filename) to find relevant findings.
     If a record is truncated, use its id as finding_id and next_content_offset as content_offset
     to retrieve the rest. Do not treat a truncated record as the complete finding.
@@ -80,7 +81,7 @@ class CodeReviewTeam
   def invoke(input, config: {})
     sharing = ReviewSharing.new
     team = Class.new(Phronomy::MultiAgent::SharedState)
-    team.sharing(sharing, id: "example-22-review-findings", version: 3)
+    team.sharing(sharing, id: "example-22-review-findings", version: 4)
     team.coordination(COORDINATION)
     team.member(sharing.prepare_member(StructureAnalyst))
     team.member(sharing.prepare_member(SecurityAuditor),

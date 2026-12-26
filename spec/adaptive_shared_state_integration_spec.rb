@@ -82,6 +82,34 @@ RSpec.describe "Adaptive shared-state execution" do
       .to match_array(receipts.map { |message| message.fetch("tool_call_id") })
   end
 
+  it "reports an invalid cursor without a page and accepts a corrected first read" do
+    with_seeded_agent("Earlier finding") do |agent, store|
+      transport = ExampleChatStub.new do |request, index|
+        case index
+        when 0
+          ExampleChatStub.tool("read_store", before_id: 0)
+        when 1
+          expect(latest_tool_results(request).last.fetch("content")).to start_with("Schema validation failed")
+          expect(shared_pages(request)).to be_empty
+          ExampleChatStub.tool("read_store")
+        when 2
+          expect_paired_shared_pages(request, expected_snapshots: [1])
+          "Read complete."
+        end
+      end
+
+      expect(agent.invoke("Read the latest findings.").fetch(:output)).to eq("Read complete.")
+      expect(transport.calls.size).to eq(3)
+      tool = transport.calls.first.fetch("tools").find { |entry| entry.dig("function", "name") == "read_store" }
+      schema = tool.dig("function", "parameters")
+      expect(schema.dig("properties", "before_id", "minimum")).to eq(1)
+      expect(schema.dig("properties", "finding_id", "minimum")).to eq(1)
+      expect(schema.dig("properties", "content_offset", "minimum")).to eq(0)
+      expect(schema.dig("then", "required")).to eq(["finding_id"])
+      expect(store.size).to eq(1)
+    end
+  end
+
   it "fits two shared reads in one actual Tool exchange before the next LLM call" do
     original = "A" * 20_000
     with_seeded_agent(original) do |agent, store|

@@ -361,17 +361,33 @@ class ReviewSharing
                   "or finding_id with content_offset to retrieve one finding's text."
       execution_mode :cooperative
       param :before_id, type: :integer, required: false,
-        desc: "Use the previous page's next_before_id to continue to older findings."
+        desc: "Omit on the first page. For older findings, pass the previous page's positive next_before_id."
       param :query, type: :string, required: false,
         desc: "Optional case-insensitive substring of the complete finding text."
       param :finding_id, type: :integer, required: false,
-        desc: "Stable finding ID. Returns that finding instead of a page."
+        desc: "Positive ID of an existing finding. Returns that finding instead of a page."
       param :content_offset, type: :integer, required: false,
-        desc: "Character offset within finding_id; use next_content_offset to continue."
+        desc: "Nonnegative character offset. A positive offset requires finding_id."
 
-      define_method(:execute) do |before_id: nil, query: nil, finding_id: nil, content_offset: 0|
-        AdaptiveFindingReader.request(store, before_id: before_id, query: query,
-          finding_id: finding_id, content_offset: content_offset).to_json
+      def parameters_schema
+        schema = super
+        fields = schema.fetch("properties")
+        fields.fetch("before_id")["minimum"] = 1
+        fields.fetch("finding_id")["minimum"] = 1
+        fields.fetch("content_offset")["minimum"] = 0
+        schema["if"] = {"required" => ["content_offset"],
+                        "properties" => {"content_offset" => {"type" => "integer", "minimum" => 1}}}
+        schema["then"] = {"required" => ["finding_id"],
+                          "properties" => {"finding_id" => {"type" => "integer"}}}
+        schema
+      end
+
+      define_method(:execute) do |**arguments|
+        # JSON Schema accepts whole numbers such as 1.0 as integers.
+        options = arguments.transform_values do |value|
+          value.is_a?(Float) && value.finite? && value == value.to_i ? value.to_i : value
+        end
+        AdaptiveFindingReader.request(store, **options).to_json
       end
     end
   end

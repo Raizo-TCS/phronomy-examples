@@ -46,10 +46,16 @@ sharing the available retrieval budget and identified by `tool_call_id`.
 | ContextPolicy retrieval | Successful receipts matched to read Tool calls | `shared_findings_page` knowledge containing each page |
 | `write_finding` | `content` | Application store write and the existing acknowledgement |
 
-Pages list newest records first. Pass `next_before_id` as `before_id` for older
-records. `query` searches complete stored text case-insensitively; keep the same
-query across pages. For truncated records, pass `id` as `finding_id` and
-`next_content_offset` as `content_offset`. Offsets count Ruby characters.
+Start with `read_store({})` for the newest records. For older records, pass a
+positive `next_before_id` from the previous page as `before_id`. A null cursor
+means there are no more pages. Optional null arguments act like omitted ones.
+Keep the same `query` across pages for a case-insensitive search of all stored text.
+
+For truncated records, pass the positive `id` as `finding_id` and
+`next_content_offset` as `content_offset`. Offsets count Ruby characters from
+zero. A positive offset requires a finding ID. Invalid cursor shapes produce a
+schema error without issuing a receipt. The reader checks the ID and text
+length against the snapshot.
 
 The policy sizes the complete knowledge envelope, including JSON encoding.
 Mandatory Tool results remain unchanged. A read before a write in one exchange

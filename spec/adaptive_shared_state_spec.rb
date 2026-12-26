@@ -201,6 +201,48 @@ RSpec.describe AdaptiveReviewContextPolicy do
     expect { reader.read }.to raise_error(Phronomy::Context::BudgetExceededError)
   end
 
+  describe "read_store arguments" do
+    around do |example|
+      member = Class.new(Phronomy::Agent::Base) do
+        agent_definition id: "adaptive-read-arguments", version: 1
+      end
+      sharing = ReviewSharing.new(store: store)
+      reviewer = sharing.prepare_member(member)
+      sharing.open(input: "Review", config: {}) do |binding|
+        tools = binding.tool_definitions(member: reviewer, cycle: 1)
+        @read_tool = tools.keys.find { |tool| tool.tool_name == "read_store" }.new
+        example.run
+      end
+    end
+
+    it "rejects invalid cursors before inspecting a snapshot" do
+      expect(store).not_to receive(:read_all)
+      [{before_id: 0}, {before_id: -1}, {finding_id: 0}, {finding_id: 1.5},
+        {before_id: "1"}, {content_offset: -1}, {content_offset: 1},
+        {content_offset: 1, finding_id: nil}].each do |args|
+        expect(@read_tool.call(args)).to start_with("Schema validation failed")
+      end
+    end
+
+    it "preserves defaults for null arguments and accepts whole JSON numbers" do
+      add("abc")
+      first = @read_tool.call({})
+      expect(@read_tool.call({before_id: nil, query: nil, finding_id: nil, content_offset: nil})).to eq(first)
+      expect(@read_tool.call({content_offset: 0})).to eq(first)
+      receipt = @read_tool.call({before_id: 2.0, finding_id: 1.0, content_offset: 1.0})
+      expect(JSON.parse(receipt).fetch("request")).to eql(
+        "before_id" => 2, "query" => nil, "finding_id" => 1, "content_offset" => 1
+      )
+    end
+
+    it "checks the finding and the text length against the actual snapshot" do
+      add("abc")
+      expect { @read_tool.call({finding_id: 2}) }.to raise_error(Phronomy::ToolError, /Unknown finding ID/)
+      expect { @read_tool.call({finding_id: 1, content_offset: 4}) }
+        .to raise_error(Phronomy::ToolError, /outside the finding/)
+    end
+  end
+
   it "requires known metadata instead of guessing a model limit" do
     expect { policy.call(input(nil)) }.to raise_error(Phronomy::ConfigurationError, /metadata/)
     expect { reader.read }.to raise_error(Phronomy::ConfigurationError, /known context budget/)

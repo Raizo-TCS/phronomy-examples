@@ -28,8 +28,8 @@ responsibility; it does not create a parallel worker pool.
 
 The source must describe the responsibility in a nonblank string. Omit optional
 context flags to use the Handoff policy defaults, or pass an explicit boolean.
-The development core also treats a null optional flag as omitted. The published
-0.40.0 core can reject that form.
+Phronomy 0.41.0 treats a null optional flag as omitted. An explicit `false`
+excludes that category even if the policy includes it by default.
 
 ```bash
 bundle exec ruby 17_multi_agent_handoff/run.rb

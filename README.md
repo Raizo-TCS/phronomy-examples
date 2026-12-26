@@ -1,10 +1,11 @@
 # Phronomy Examples
 
 <!-- PHRONOMY_RELEASE_OVERVIEW_BEGIN -->
-These examples use the `Invocation` and `AsyncResult` APIs introduced in
-[Phronomy 0.40.0](https://github.com/Raizo-TCS/phronomy/releases/tag/v0.40.0).
-`Gemfile.phronomy` allows `~> 0.40.0` and all seven lockfiles select the
-published 0.40.0 gem. The optional SQL package obtains
+These examples use [Phronomy 0.41.0](https://github.com/Raizo-TCS/phronomy/releases/tag/v0.41.0).
+Example 17 uses its handoff argument validation. The `Invocation` and
+`AsyncResult` APIs were introduced in 0.40.0.
+`Gemfile.phronomy` allows `~> 0.41.0` and all seven lockfiles select the
+published 0.41.0 gem. The optional SQL package obtains
 canonical resources from the public `PersistenceComposition.resources` API.
 The dependency update does not itself run migrations. The optional SQL identity
 receipt table enables additional recovery only after all Store writers support it.
@@ -52,7 +53,7 @@ Embeddings live in `Phronomy::Embeddings`; loaders and splitters live in
 
 <!-- PHRONOMY_RELEASE_CI_BEGIN -->
 CI installs the published RubyGems dependency using committed lockfiles.
-Hosted Worker CI verifies Phronomy 0.40.0, its RubyGems source, loaded
+Hosted Worker CI verifies Phronomy 0.41.0, its RubyGems source, loaded
 path and Invocation API with `PHRONOMY_PATH` unset. It runs Examples 34, 35 and 36 and the GC probe
 (`RECORDS=5 MORE_WORK=1`) on Ubuntu 24.04 with Ruby 3.2.3/3.3.6 and Ubuntu
 26.04 with Ruby 3.2.11/3.3.13. To verify a local framework checkout, export
@@ -265,8 +266,8 @@ DX1/DX2 require Phronomy 0.31 or later; 0.30.1 does not expose these APIs.
 Worker Examples 34–36 require 0.32.0; 0.31.0 does not provide `start_hosted`.
 
 <!-- PHRONOMY_RELEASE_DEPENDENCY_BEGIN -->
-The shared dependency allows `~> 0.40.0`, and all seven lockfiles select
-published Phronomy 0.40.0. The SQL package requires its public composition
+The shared dependency allows `~> 0.41.0`, and all seven lockfiles select
+published Phronomy 0.41.0. The SQL package requires its public composition
 catalog API. Keep `PHRONOMY_PATH` unset when verifying the published gem.
 
 ```bash

@@ -213,7 +213,7 @@ GEM
     parser (3.3.11.1)
       ast (~> 2.4.1)
       racc
-    phronomy (0.40.0)
+    phronomy (0.41.0)
       faraday (~> 2.14, >= 2.14.4)
       faraday-net_http (~> 3.4, >= 3.4.4)
       json (>= 2.21.2, < 3)
@@ -411,7 +411,7 @@ DEPENDENCIES
   debug
   importmap-rails
   kamal
-  phronomy (~> 0.40.0)
+  phronomy (~> 0.41.0)
   propshaft
   psych (>= 5.5.4)
   puma (>= 5.0)

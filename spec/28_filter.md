@@ -2,45 +2,44 @@
 
 ## Purpose
 
-Demonstrates `Phronomy::Filter::Base` — the unified filter interface for
-transforming or blocking values at three agent boundaries: user input, LLM
-output, and tool return values.
+Show where an Agent can block user input, mask a Tool result before the
+next model request and mask the final answer before the application reads it.
 
-## Phronomy features demonstrated
+## Scenarios
 
-- `Phronomy::Filter::Base` — abstract base class with `call(value, **context)`
-- `Agent::Base#add_input_filter` — masks or blocks user input
-- `Agent::Base#add_tool_result_filter(ToolClass, filter)` — per-tool result filter
-- `Agent::Base#add_output_filter` — transforms the final LLM output
-- `Phronomy::FilterBlockError` — raised by `block!` inside a filter
-- Reusing the same filter instance at multiple boundaries
+1. Call `PiiMaskFilter` directly on a synthetic email address.
+2. Register `SecretBlockingFilter` on one Agent. A request containing
+   `TOP-SECRET` raises `Phronomy::FilterBlockError` before any model call.
+3. For customer 42, register a Tool-specific mask with
+   `add_tool_result_filter(CustomerLookupTool, PiiMaskFilter.new)`.
+4. For customer 99, use the reusable `SafeCustomerAgent` policy. It declares
+   `input_filter`, `tool_result_filter` and `output_filter` on the class.
 
-## Expected output (approximate)
+## Acceptance criteria
 
-```
-=== 28 Filter Example ===
+Each lookup uses the shared validator's limit of four attempts. Every attempt
+creates a new Agent in its own scope and collects its own public
+`:tool_result` events. Release the Agent before validating the attempt.
 
---- Scenario 1: input filter (PII masking in user input) ---
-Input '4111-1111-1111-1111' was masked to [CARD] before reaching the LLM.
+Require exactly one `customer_lookup` result for the requested customer and
+compare the final answer independently with the complete masked record. Ignore
+only surrounding whitespace in the answer. An answer containing just the
+customer ID or the redaction marker fails. A previous attempt cannot supply
+the required Tool event.
 
---- Scenario 2: tool result filter (PII masking in tool return value) ---
-Raw tool output:      Customer C001: email=alice@example.com phone=090-1234-5678 card=4111-1111-1111-1111
-Filtered tool output: Customer C001: email=[EMAIL] phone=[PHONE] card=[CARD]
+For example, both checks for customer 99 must yield this line.
 
---- Scenario 3: blocking filter (NoSecretFilter) ---
-Blocked as expected: Value contains forbidden word 'secret'
-
---- Scenario 4: same PiiMaskFilter on input and output ---
-PiiMaskFilter registered at both input and output boundaries.
-Any PII in user input or in the LLM's final answer will be masked.
-
-Done.
+```text
+customer=99; email=[EMAIL REDACTED]; tier=gold
 ```
 
-## Implementation steps
+## Verification
 
-1. Define `PiiMaskFilter < Phronomy::Filter::Base` — masks phone, card, email patterns
-2. Define `NoSecretFilter < Phronomy::Filter::Base` — calls `block!` on forbidden input
-3. Register filters on agent instances via `add_input_filter`, `add_output_filter`,
-   and `add_tool_result_filter`
-4. Show the same filter class reused at multiple sites
+Use the fixed HTTP responses in `spec/execution_examples_spec.rb` to inspect
+the masked Tool message sent to the model. Supply a different, unmasked
+synthetic address in the model reply to exercise the output filter separately.
+Check retries with missing, duplicate and wrong-customer Tool results.
+
+Run the live example to check whether the configured model calls the Tool
+and returns the complete record. A model that copies an already masked
+record does not exercise replacement of a new address in the final answer.

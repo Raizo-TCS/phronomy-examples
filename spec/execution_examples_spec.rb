@@ -82,19 +82,65 @@ RSpec.describe "Example execution boundaries" do
     expect(WebMock).not_to have_requested(:any, /chat\/completions/)
   end
 
-  it "blocks input before the Provider and applies tool-result and output filters" do
-    stub = ExampleChatStub.new do |_request, index|
-      if index.even?
-        ExampleChatStub.tool("customer_lookup", customer_id: index.zero? ? "42" : "99")
-      else
-        "Customer email: alice@example.test; tier: gold."
+  context "28_filter" do
+    def lookup(id)
+      ExampleChatStub.tool("customer_lookup", customer_id: id)
+    end
+
+    def masked(id)
+      "customer=#{id}; email=[EMAIL REDACTED]; tier=gold"
+    end
+
+    def stub_lookups(*replies)
+      responses = [lookup("42"), masked("42"), *replies]
+      ExampleChatStub.new { |_request, index| responses.fetch(index) }
+    end
+
+    it "blocks secret input, masks each Tool result before follow-up and masks new email in the final reply" do
+      stub = stub_lookups(lookup("99"), "customer=99; email=other@example.test; tier=gold")
+      expect { run_example("28_filter") }
+        .to output(/Blocked:.*Filtered tool result: #{Regexp.escape(masked("42"))}.*Output: +#{Regexp.escape(masked("99"))}/m).to_stdout
+      expect(stub.calls.length).to eq(4)
+      messages = stub.calls.flat_map { |request| request.fetch("messages") }
+      expect(messages.to_s).not_to include("TOP-SECRET")
+      expect(messages.select { |m| m["role"] == "tool" }.map { |m| m["content"] })
+        .to eq([masked("42"), masked("99")])
+    end
+
+    it "rejects a plausible reply without a fresh Tool call even after a successful lookup" do
+      stub = stub_lookups(lookup("99"), '{"customer_id":"99"}', *Array.new(3, masked("99")))
+      last_summary = "answer_chars=#{masked("99").length}, customer_lookup_results=0"
+      expect {
+        expect { run_example("28_filter") }.to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+      }.to output(/Expected one customer_lookup result, got 0.*All 4 attempts failed.*#{last_summary}/m).to_stderr
+        .and output(/Class-level Filters/).to_stdout
+      expect(stub.calls.size).to eq(7)
+      stub.calls.last(3).each do |request|
+        expect(request.fetch("messages")).to eq(stub.calls[2].fetch("messages"))
       end
     end
-    expect { run_example("28_filter") }
-      .to output(/Blocked:.*Filtered tool result:.*\[EMAIL REDACTED\].*Output:.*\[EMAIL REDACTED\]/m).to_stdout
-    expect(stub.calls.length).to eq(4)
-    user_text = stub.calls.flat_map { |request| request.fetch("messages") }
-      .select { |message| message["role"] == "user" }.map { |message| message["content"] }.join
-    expect(user_text).not_to include("TOP-SECRET")
+
+    it "retries an incomplete answer and a wrong customer with independent conversations" do
+      stub = stub_lookups(
+        lookup("99"), "email=[EMAIL REDACTED]",
+        lookup("42"), masked("99"),
+        lookup("99"), masked("99")
+      )
+      expect { run_example("28_filter") }
+        .to output(/OK \(attempt 3\).*Output: +customer=99/m).to_stdout
+        .and output(/final answer did not preserve.*Tool result did not match/m).to_stderr
+      expect(stub.calls.size).to eq(8)
+      expect(stub.calls.values_at(2, 4, 6).map { |r| r.fetch("messages") }.uniq.size).to eq(1)
+    end
+
+    it "requires one lookup per attempt for the instance-level filter as well" do
+      replies = [masked("42"), lookup("42"), lookup("42"), masked("42"),
+        lookup("42"), masked("42"), lookup("99"), masked("99")]
+      stub = ExampleChatStub.new { |_request, index| replies.fetch(index) }
+      expect { run_example("28_filter") }
+        .to output(/OK \(attempt 3\).*Filtered tool result: customer=42/m).to_stdout
+        .and output(/got 0.*got 2/m).to_stderr
+      expect(stub.calls.values_at(0, 1, 4).map { |r| r.fetch("messages") }.uniq.size).to eq(1)
+    end
   end
 end

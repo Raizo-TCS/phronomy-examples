@@ -34,10 +34,9 @@ module DirectoryAccess
 end
 
 # Lists all Ruby source files in the approved directory.
-# Call this first to discover which files are available for analysis.
 class ListFilesTool < Phronomy::Tool::Base
-  description "List all Ruby source files available for analysis. " \
-              "Call this first before reading any file."
+  description "List the Ruby files in the approved directory after reviewing shared findings. " \
+              "Use the returned relative paths with read_file."
 
   def execute
     path = DirectoryAccess.approved_path

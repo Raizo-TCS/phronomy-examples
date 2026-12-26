@@ -1,56 +1,47 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# 28 Filters
-#
-# Demonstrates current public Filter boundaries:
-# - input
-# - output
-# - tool result
-# - class DSL and per-instance registration
-#
-# No private Agent preparation APIs are used.
-
 require_relative "../shared/llm_config"
 require_relative "../shared/output_validator"
-require "phronomy"
+require_relative "agents"
 
-class PiiMaskFilter < Phronomy::Filter::Base
-  EMAIL = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i
+module FilterDemo
+  def self.lookup(agent_class, customer_id, &configure)
+    expected = "customer=#{customer_id}; email=[EMAIL REDACTED]; tier=gold"
+    check = ->(attempt) { valid_lookup?(attempt, expected) }
 
-  def call(value, **)
-    value.to_s.gsub(EMAIL, "[EMAIL REDACTED]")
+    OutputValidator.validate("masked lookup for customer #{customer_id}", check: check) do
+      # Each attempt owns its conversation and the evidence used to validate it.
+      tool_results = []
+      listener = lambda do |event|
+        if event.type == :tool_result && event.payload[:tool_name] == "customer_lookup"
+          tool_results << event.payload[:tool_result]
+        end
+      end
+      result = Phronomy::Agent.open_scope do |agents|
+        agent = agents.create(agent_class, on_event: listener)
+        configure&.call(agent)
+        agent.invoke("Look up customer #{customer_id} with customer_lookup. Copy the entire result unchanged.")
+      end
+      answer = result.fetch(:output)
+      # OutputValidator logs :output on failure. Never log an unchecked reply.
+      summary = "answer_chars=#{answer.to_s.length}, customer_lookup_results=#{tool_results.size}"
+      {tool_results: tool_results, answer: answer, output: summary}
+    end
   end
-end
 
-class SecretBlockingFilter < Phronomy::Filter::Base
-  def call(value, **)
-    block!("secret marker detected") if value.to_s.include?("TOP-SECRET")
-    value
+  def self.valid_lookup?(attempt, expected)
+    tool_ok = attempt[:tool_results] == [expected]
+    answer_ok = attempt[:answer].to_s.strip == expected
+    count = attempt[:tool_results].size
+    if count != 1
+      warn "Expected one customer_lookup result, got #{count}"
+    elsif !tool_ok
+      warn "The Tool result did not match the requested masked record"
+    end
+    warn "The final answer did not preserve the complete masked record" unless answer_ok
+    tool_ok && answer_ok
   end
-end
-
-class CustomerLookupTool < Phronomy::Tool::Base
-  description "Look up the example customer record."
-  param :customer_id, type: :string, desc: "Customer id"
-
-  def execute(customer_id:)
-    "customer=#{customer_id}; email=alice@example.test; tier=gold"
-  end
-end
-
-class CustomerAgent < Phronomy::Agent::Base
-  agent_definition id: "example-28-customer-agent", version: 2
-
-  model LLMConfig::MODEL
-  provider LLMConfig::PROVIDER
-  instructions <<~PROMPT
-    You are a customer-support assistant.
-    When asked about a customer record, MUST call customer_lookup.
-    Report only the information returned by the tool.
-  PROMPT
-
-  tools(CustomerLookupTool => "customer_lookup")
 end
 
 puts "=== 28 Filters ==="
@@ -62,85 +53,26 @@ puts mask.call("Contact alice@example.test for help.")
 puts
 
 puts "--- 2. Per-instance input Filter can block before the LLM ---"
-blocked_agent = CustomerAgent.new
-blocked_agent.add_input_filter(SecretBlockingFilter.new)
-
 begin
-  blocked_agent.invoke("TOP-SECRET: look up customer 42")
+  Phronomy::Agent.open_scope do |agents|
+    agent = agents.create(CustomerAgent)
+    agent.add_input_filter(SecretBlockingFilter.new)
+    agent.invoke("TOP-SECRET: look up customer 42")
+  end
 rescue Phronomy::FilterBlockError => e
   puts "Blocked: #{e.message}"
 end
 puts
 
 puts "--- 3. Tool-result Filter transforms data at the capability boundary ---"
-tool_events = []
-tool_filtered_agent = CustomerAgent.new(
-  on_event: ->(event) { tool_events << event }
-)
-tool_filtered_agent.add_tool_result_filter(
-  CustomerLookupTool,
-  PiiMaskFilter.new
-)
-tool_result = OutputValidator.validate(
-  "tool result passes through the scoped Filter",
-  check: lambda { |_r|
-    tool_events.any? { |event|
-      event.type == :tool_result &&
-        event.payload[:tool_name] == "customer_lookup" &&
-        event.payload[:tool_result].to_s.include?("[EMAIL REDACTED]")
-    }
-  }
-) do
-  tool_filtered_agent.invoke(
-    "Look up customer 42. You MUST use customer_lookup and report the result."
-  )
+scoped = FilterDemo.lookup(CustomerAgent, "42") do |agent|
+  agent.add_tool_result_filter(CustomerLookupTool, PiiMaskFilter.new)
 end
-
-filtered_event = tool_events.find do |event|
-  event.type == :tool_result &&
-    event.payload[:tool_name] == "customer_lookup"
-end
-
-puts "Filtered tool result: #{filtered_event.payload[:tool_result]}"
-puts "Final Agent output:   #{tool_result[:output]}"
+puts "Filtered tool result: #{scoped[:tool_results].first}"
+puts "Final Agent output:   #{scoped[:answer]}"
 puts
 
 puts "--- 4. Class-level Filters define a reusable policy ---"
-
-class SafeCustomerAgent < Phronomy::Agent::Base
-  agent_definition id: "example-28-safe-customer-agent", version: 1
-
-  model LLMConfig::MODEL
-  provider LLMConfig::PROVIDER
-  instructions <<~PROMPT
-    When asked about a customer record, MUST call customer_lookup.
-    Report only the tool result.
-  PROMPT
-
-  tools(CustomerLookupTool => "customer_lookup")
-  input_filter SecretBlockingFilter.new
-  output_filter PiiMaskFilter.new
-  tool_result_filter PiiMaskFilter.new
-end
-
-safe_events = []
-safe_agent = SafeCustomerAgent.new(
-  on_event: ->(event) { safe_events << event }
-)
-safe_result = OutputValidator.validate(
-  "class-level Filters protect tool and output boundaries",
-  check: lambda { |r|
-    r[:output].to_s.include?("[EMAIL REDACTED]") &&
-      safe_events.any? { |event|
-        event.type == :tool_result &&
-          event.payload[:tool_result].to_s.include?("[EMAIL REDACTED]")
-      }
-  }
-) do
-  safe_agent.invoke("Look up customer 99. You MUST use customer_lookup.")
-end
-
-safe_tool_event = safe_events.find { |event| event.type == :tool_result }
-
-puts "Tool result: #{safe_tool_event.payload[:tool_result]}"
-puts "Output:      #{safe_result[:output]}"
+safe = FilterDemo.lookup(SafeCustomerAgent, "99")
+puts "Tool result: #{safe[:tool_results].first}"
+puts "Output:      #{safe[:answer]}"

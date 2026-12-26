@@ -65,6 +65,14 @@ RSpec.describe "Adaptive shared-state execution" do
     end
   end
 
+  def expect_shared_review_instructions(request)
+    system = request.fetch("messages").find { |message| message["role"] == "system" }.fetch("content")
+    expect(system).to match(/first response.*only read_store\(\{\}\)/i)
+    expect(system).to match(/shared_findings_page.*list_files.*read_file.*write_finding/m)
+    listing = request.fetch("tools").find { |tool| tool.dig("function", "name") == "list_files" }
+    expect(listing.dig("function", "description")).not_to match(/call this first/i)
+  end
+
   def expect_paired_shared_pages(request, expected_snapshots:)
     receipts = latest_tool_results(request).select do |message|
       JSON.parse(message.fetch("content"))["type"] == "shared_findings_request"
@@ -80,6 +88,34 @@ RSpec.describe "Adaptive shared-state execution" do
     end
     expect(shared_pages(request).map { |page| page.fetch("tool_call_id") })
       .to match_array(receipts.map { |message| message.fetch("tool_call_id") })
+  end
+
+  it "reports an invalid cursor without a page and accepts a corrected first read" do
+    with_seeded_agent("Earlier finding") do |agent, store|
+      transport = ExampleChatStub.new do |request, index|
+        case index
+        when 0
+          ExampleChatStub.tool("read_store", before_id: 0)
+        when 1
+          expect(latest_tool_results(request).last.fetch("content")).to start_with("Schema validation failed")
+          expect(shared_pages(request)).to be_empty
+          ExampleChatStub.tool("read_store")
+        when 2
+          expect_paired_shared_pages(request, expected_snapshots: [1])
+          "Read complete."
+        end
+      end
+
+      expect(agent.invoke("Read the latest findings.").fetch(:output)).to eq("Read complete.")
+      expect(transport.calls.size).to eq(3)
+      tool = transport.calls.first.fetch("tools").find { |entry| entry.dig("function", "name") == "read_store" }
+      schema = tool.dig("function", "parameters")
+      expect(schema.dig("properties", "before_id", "minimum")).to eq(1)
+      expect(schema.dig("properties", "finding_id", "minimum")).to eq(1)
+      expect(schema.dig("properties", "content_offset", "minimum")).to eq(0)
+      expect(schema.dig("then", "required")).to eq(["finding_id"])
+      expect(store.size).to eq(1)
+    end
   end
 
   it "fits two shared reads in one actual Tool exchange before the next LLM call" do
@@ -370,6 +406,7 @@ RSpec.describe "Adaptive shared-state execution" do
     results = %w[review-alpha review-beta].map { |input| team.invoke(input) }
 
     expect(transport.calls.length).to eq(54)
+    transport.calls.each_slice(3) { |turn| expect_shared_review_instructions(turn.first) }
     expect(results.map { |result| result.fetch(:cycles) }).to eq([3, 3])
     expect(results.map { |result| result.fetch(:output).fetch(:count) }).to eq([9, 9])
     results.zip(%w[review-alpha review-beta]).each do |result, label|
